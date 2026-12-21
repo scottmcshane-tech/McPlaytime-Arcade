@@ -7,9 +7,15 @@ echo  McPlaytime Arcade - Windows 10 / 11 x64
 echo  Installs for your Windows account; no administrator rights required.
 echo.
 set "BUILDONLY="
+set "SDK="
+set "SDKCREATED="
 if /i "%~1"=="--build-only" set "BUILDONLY=1"
 if not exist "launcher\Launcher.cs" (
  echo ERROR: Extract the complete GitHub ZIP before running Install.cmd.
+ goto failed
+)
+if not exist "launcher\Upgrade.cs" (
+ echo ERROR: The bundled upgrade helper is missing.
  goto failed
 )
 if not exist "releases\1.0.0\index.html" (
@@ -32,14 +38,14 @@ if not exist "%CSC%" (
  echo ERROR: Windows .NET Framework compiler not found.
  goto failed
 )
-tasklist /FI "IMAGENAME eq McPlaytime.exe" /NH | find /I "McPlaytime.exe" >nul
-if not errorlevel 1 (
- echo ERROR: Exit McPlaytime from its system tray menu and retry.
- goto failed
-)
 set "SDKVER=1.0.2903.40"
 set "SDK=%TEMP%\McPlaytime-WebView2-%RANDOM%-%RANDOM%"
+if exist "%SDK%\" (
+ echo ERROR: Temporary build directory already exists. Try again.
+ goto failed
+)
 mkdir "%SDK%" || goto failed
+set "SDKCREATED=1"
 echo Downloading Microsoft WebView2 SDK...
 curl.exe --fail --location --proto "=https" --tlsv1.2 --retry 2 "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/%SDKVER%/microsoft.web.webview2.%SDKVER%.nupkg" -o "%SDK%\webview2.nupkg"
 if errorlevel 1 goto failed
@@ -58,26 +64,30 @@ if not exist "%LOADER%" (
  echo ERROR: The SDK does not contain the expected x64 WebView2 loader.
  goto failed
 )
-if not exist "%BIN%" mkdir "%BIN%" || goto failed
-if not exist "%ROOT%\ui\1.0.0" mkdir "%ROOT%\ui\1.0.0" || goto failed
+set "PAYLOAD=%SDK%\payload"
+mkdir "%PAYLOAD%" || goto failed
 echo Building Windows application...
-"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:"%LIB%\Microsoft.Web.WebView2.Core.dll" /reference:"%LIB%\Microsoft.Web.WebView2.WinForms.dll" /win32manifest:"launcher\Launcher.manifest" /win32icon:"launcher\McPlaytime-arcade-v1.ico" /out:"%SDK%\McPlaytime.exe" "launcher\Launcher.cs"
+"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:"%LIB%\Microsoft.Web.WebView2.Core.dll" /reference:"%LIB%\Microsoft.Web.WebView2.WinForms.dll" /win32manifest:"launcher\Launcher.manifest" /win32icon:"launcher\McPlaytime-arcade-v1.ico" /out:"%PAYLOAD%\McPlaytime.exe" "launcher\Launcher.cs"
 if errorlevel 1 goto failed
-copy /y "%LIB%\Microsoft.Web.WebView2.Core.dll" "%BIN%\" >nul || goto failed
-copy /y "%LIB%\Microsoft.Web.WebView2.WinForms.dll" "%BIN%\" >nul || goto failed
-copy /y "%LOADER%" "%BIN%\WebView2Loader.dll" >nul || goto failed
-copy /y "launcher\McPlaytime-arcade-v1.ico" "%BIN%\" >nul || goto failed
-copy /y "%SDK%\McPlaytime.exe" "%APP%" >nul || goto failed
-copy /y "releases\1.0.0\index.html" "%ROOT%\ui\1.0.0\index.html" >nul || goto failed
+copy /y "%LIB%\Microsoft.Web.WebView2.Core.dll" "%PAYLOAD%\" >nul || goto failed
+copy /y "%LIB%\Microsoft.Web.WebView2.WinForms.dll" "%PAYLOAD%\" >nul || goto failed
+copy /y "%LOADER%" "%PAYLOAD%\WebView2Loader.dll" >nul || goto failed
+copy /y "launcher\McPlaytime-arcade-v1.ico" "%PAYLOAD%\" >nul || goto failed
+echo Preparing the installation or in-place upgrade...
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 /out:"%SDK%\McPlaytimeUpgrade.exe" "launcher\Upgrade.cs"
+if errorlevel 1 goto failed
+"%SDK%\McPlaytimeUpgrade.exe" "%PAYLOAD%" "%~dp0releases\1.0.0\index.html"
+if errorlevel 1 goto failed
 rmdir /s /q "%SDK%"
 echo.
 echo  Installation complete.
 if defined BUILDONLY exit /b 0
-echo  Opening McPlaytime settings...
+echo  Opening McPlaytime...
 start "" "%APP%" --setup
 exit /b 0
 
 :failed
+if defined SDKCREATED if exist "%SDK%\" rmdir /s /q "%SDK%"
 echo.
 echo  Installation did not complete. Please note the error above.
 if not defined BUILDONLY pause

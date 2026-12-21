@@ -14,6 +14,9 @@ jobs:
       - name: Compile the actual Windows installer
         shell: cmd
         run: Install.cmd --build-only
+      - name: Verify in-place host upgrade and settings preservation
+        shell: pwsh
+        run: ./tests/upgrade-smoke.ps1
       - name: Verify installed arcade icon
         shell: pwsh
         run: |

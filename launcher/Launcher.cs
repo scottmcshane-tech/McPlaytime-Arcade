@@ -127,7 +127,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.1";
+        internal const string HostVersion="1.0.2";
         internal const string BundledVersion="1.0.0";
         const string BaseUrl="https://raw.githubusercontent.com/scottmcshane-tech/McPlaytime-Arcade/main/";
         readonly string root=LocalSettings.Root,ui=LocalSettings.UiRoot;
@@ -287,13 +287,14 @@ namespace McPlaytime {
                 Fallback("Microsoft Edge WebView2 Runtime is required. Install it from Microsoft and reopen McPlaytime.\r\n"+ex.Message);
             }
             if(setup){
+                bool configured=File.Exists(settings.Ini);
                 try{
-                    if(!File.Exists(settings.Ini)){settings.SetStartup(true);settings.Save();}
+                    if(!configured){settings.SetStartup(true);settings.Save();}
                     else if(settings.Startup)settings.SetStartup(true);
                     settings.DesktopShortcut();
                 }
                 catch(Exception ex){status="Startup shortcut could not be created: "+ex.Message;}
-                OpenSettings(false);
+                if(!configured)OpenSettings(false);
             }
             if(settings.AutoUpdate&&coreReady)await CheckUpdate(false);
         }
@@ -437,7 +438,7 @@ namespace McPlaytime {
             settings=s;Text="McPlaytime Arcade Settings";Icon=Program.AppIcon;Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(720,446);
             Controls.Add(new Label{Text="McPlaytime Arcade",Font=new Font("Segoe UI",17,FontStyle.Bold),AutoSize=true,Location=new Point(22,14)});
-            Controls.Add(new Label{Text="Interface "+version+"  •  Steam opens in Big Picture mode",AutoSize=true,Location=new Point(24,52)});
+            Controls.Add(new Label{Text="Windows app "+UpdateStore.HostVersion+"  •  Interface "+version+"  •  Steam Big Picture",AutoSize=true,Location=new Point(24,52)});
             retro=AddPath("ARCADE — RetroBat executable or shortcut",s.RetroBat,79);
             lumo=AddPath("WALL PLAY — LUMOplay executable or shortcut",s.LumoPlay,145);
             Controls.Add(new Label{Text="Menu display",AutoSize=true,Location=new Point(24,214)});

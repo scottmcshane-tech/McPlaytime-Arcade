@@ -13,11 +13,11 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Update the Windows app icon (host 1.0.1)
+## Upgrade the Windows app (host 1.0.2)
 
 ![McPlaytime mini arcade icon](launcher/McPlaytime-arcade-preview.png)
 
-The app, desktop shortcut, taskbar, and system tray now use a custom neon miniature arcade cabinet icon. If you already installed McPlaytime, exit it from the system tray, download and extract the current project ZIP, and run `Install.cmd` again. Existing settings and startup preference are retained. This native-host update cannot be delivered by the HTML-only interface updater.
+The app, desktop shortcut, taskbar, and system tray use a custom neon miniature arcade cabinet icon. To upgrade, download and extract the current project ZIP, then run `Install.cmd` again. The installer detects the existing app, builds the replacement, asks only the installed McPlaytime process to close normally, and swaps its application folder. No separate uninstall is needed. Existing settings, startup preference, game paths, interface history and WebView2 profile are preserved; Steam, RetroBat, and LUMOplay are not closed or modified. If a dialog or an unresponsive launcher prevents a normal close, exit McPlaytime from its tray and retry. Unexpected files in the old application folder are kept in a recovery folder, and a failed swap attempts to restore the previous application. Native host updates still require running a new installer; interface updates continue to arrive automatically.
 
 ## Daily use
 
