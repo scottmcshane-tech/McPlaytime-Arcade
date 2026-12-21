@@ -1,0 +1,6 @@
+# Versioned update payloads must retain their byte-for-byte SHA-256.
+releases/** -text
+release.json text eol=lf
+*.cmd text eol=crlf
+*.cs text eol=lf
+*.yml text eol=lf
