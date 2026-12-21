@@ -1,6 +1,6 @@
 # McPlaytime Arcade
 
-Full-screen Windows launcher for Steam Big Picture, RetroBat, and LUMOplay, with animated artwork, retro pixel typography, six animated cinematic worlds, and a neon marquee.
+Full-screen Windows launcher for Steam Big Picture, RetroBat, and LUMOplay, with animated artwork, retro pixel typography, an animated hyperspace starfield, and a neon marquee.
 
 ## Install on your x64 Windows arcade PC
 
@@ -19,9 +19,7 @@ The installer is source-based and is not Authenticode-signed. It does not disabl
 
 The app, desktop shortcut, taskbar, and system tray use a custom neon miniature arcade cabinet icon. To upgrade, download and extract the current project ZIP, then run `Install.cmd` again. The installer detects the existing app, builds the replacement, asks only the installed McPlaytime process to close normally, and swaps its application folder. No separate uninstall is needed. Existing settings, startup preference, game paths, interface history and WebView2 profile are preserved; Steam, RetroBat, and LUMOplay are not closed or modified. If a dialog or an unresponsive launcher prevents a normal close, exit McPlaytime from its tray and retry. Unexpected files in the old application folder are kept in a recovery folder, and a failed swap attempts to restore the previous application. Install 1.0.3 once to enable future in-app Windows updates. After that, select **Settings → Check for updates** and confirm a newer Windows version if offered. The app downloads an exact commit's fixed installer files from GitHub, checks each SHA-256 digest, and runs the verified installer locally with your existing Windows permissions. No manual ZIP download is needed for future versions. Native installation is never unattended; the source-based installer is unsigned and the repository remains the trust root. Interface updates continue automatically.
 
-[Preview the six cinematic worlds](previews/McPlaytime-1.0.7.jpg)
-
-The animated background travels through hyperspace, underwater, dungeon, space battle, dinosaurs and storm. Each world moves for 15 seconds, slows over 3 seconds, pauses for 2 seconds and dissolves into the next over 4 seconds (about 2 minutes 24 seconds per full loop). Reduced-motion mode displays a static background. The original menu, app launch actions, and native updater are unchanged.
+[Preview the latest menu](previews/McPlaytime-1.0.8.jpg)
 
 ## Steam icon attribution
 
@@ -48,12 +46,12 @@ Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folder
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.7/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.8/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
-1. Make a new version folder, e.g. `releases/1.0.8/index.html`. Do not overwrite published version folders.
+1. Make a new version folder, e.g. `releases/1.0.9/index.html`. Do not overwrite published version folders.
 2. Test the HTML in a browser and, when possible, on Windows.
-3. Generate the manifest: `python tests/make-release.py 1.0.8` (or compute SHA-256 manually).
+3. Generate the manifest: `python tests/make-release.py 1.0.9` (or compute SHA-256 manually).
 4. Commit the new folder and `release.json` together. The next update check receives that version.
 5. Keep the initial bundled interface and prior releases available for recovery.
 
