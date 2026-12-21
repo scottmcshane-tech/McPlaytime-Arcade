@@ -11,6 +11,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify pinned host release files
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, json, subprocess
+          manifest = json.load(open('host-release.json', encoding='utf-8'))
+          for path, digest in manifest['files'].items():
+              data = subprocess.check_output(['git', 'show', manifest['commit'] + ':' + path])
+              assert hashlib.sha256(data).hexdigest() == digest, path
+          print('Pinned Windows release checksums match.')
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned host source validation failed' }
       - name: Compile the actual Windows installer
         shell: cmd
         run: Install.cmd --build-only
