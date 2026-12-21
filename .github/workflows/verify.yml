@@ -36,7 +36,7 @@ jobs:
         run: |
           $csc = Join-Path $env:WINDIR "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
           $test = Join-Path $env:TEMP "HostUpdateSmoke.exe"
-          & $csc /nologo /target:exe /platform:x64 /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll "/out:$test" launcher/HostUpdates.cs tests/host-update-smoke.cs
+          & $csc /nologo /target:exe /platform:x64 /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll "/out:$test" (Join-Path $PWD "launcher/HostUpdates.cs") (Join-Path $PWD "tests/host-update-smoke.cs")
           if ($LASTEXITCODE -ne 0) { throw "Host update smoke build failed" }
           & $test
           if ($LASTEXITCODE -ne 0) { throw "Host update smoke test failed" }
