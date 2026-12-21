@@ -14,6 +14,28 @@ jobs:
       - name: Compile the actual Windows installer
         shell: cmd
         run: Install.cmd --build-only
+      - name: Verify installed arcade icon
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bin = Join-Path $env:LOCALAPPDATA "McPlaytimeArcade/bin"
+          $asset = Join-Path $bin "McPlaytime-arcade-v1.ico"
+          if ((Get-FileHash $asset).Hash -ne (Get-FileHash "launcher/McPlaytime-arcade-v1.ico").Hash) { throw "Shortcut icon mismatch" }
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $bin "McPlaytime.exe"))
+          try {
+            $bitmap = $icon.ToBitmap()
+            try {
+              $pink = 0; $cyan = 0
+              for ($y = 0; $y -lt $bitmap.Height; $y++) {
+                for ($x = 0; $x -lt $bitmap.Width; $x++) {
+                  $c = $bitmap.GetPixel($x, $y)
+                  if ($c.A -gt 128 -and $c.R -gt 180 -and $c.B -gt 100 -and $c.G -lt 145) { $pink++ }
+                  if ($c.A -gt 128 -and $c.G -gt 165 -and $c.B -gt 165 -and $c.R -lt 145) { $cyan++ }
+                }
+              }
+              if ($pink -lt 2 -or $cyan -lt 2) { throw "Embedded arcade icon not found" }
+            } finally { $bitmap.Dispose() }
+          } finally { $icon.Dispose() }
       - name: Verify the published interface checksum
         shell: pwsh
         run: |

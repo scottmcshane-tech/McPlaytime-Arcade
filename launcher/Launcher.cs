@@ -18,6 +18,12 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace McPlaytime {
     static class Program {
+        // Use the executable's embedded multi-resolution arcade cabinet icon everywhere.
+        internal static readonly Icon AppIcon=LoadAppIcon();
+        static Icon LoadAppIcon(){
+            try{return Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;}
+            catch{return SystemIcons.Application;}
+        }
         [STAThread]
         static void Main(string[] args) {
             bool owns;
@@ -106,6 +112,9 @@ namespace McPlaytime {
                 t.InvokeMember("TargetPath",BindingFlags.SetProperty,null,link,new object[]{Application.ExecutablePath});
                 t.InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,link,new object[]{Path.GetDirectoryName(Application.ExecutablePath)});
                 t.InvokeMember("Description",BindingFlags.SetProperty,null,link,new object[]{description});
+                // A versioned icon filename also refreshes Explorer's cached shortcut artwork on upgrade.
+                string iconPath=Path.Combine(Path.GetDirectoryName(Application.ExecutablePath),"McPlaytime-arcade-v1.ico");
+                t.InvokeMember("IconLocation",BindingFlags.SetProperty,null,link,new object[]{(File.Exists(iconPath)?iconPath:Application.ExecutablePath)+",0"});
                 t.InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
             }finally{
                 if(link!=null&&Marshal.IsComObject(link))Marshal.FinalReleaseComObject(link);
@@ -118,7 +127,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.0";
+        internal const string HostVersion="1.0.1";
         internal const string BundledVersion="1.0.0";
         const string BaseUrl="https://raw.githubusercontent.com/scottmcshane-tech/McPlaytime-Arcade/main/";
         readonly string root=LocalSettings.Root,ui=LocalSettings.UiRoot;
@@ -223,7 +232,7 @@ namespace McPlaytime {
             setup=firstRun;settings=new LocalSettings();updates=new UpdateStore();
             Text="McPlaytime Arcade";BackColor=Color.FromArgb(9,16,29);FormBorderStyle=FormBorderStyle.None;
             StartPosition=FormStartPosition.Manual;Bounds=settings.TargetScreen().Bounds;
-            ShowInTaskbar=true;Icon=SystemIcons.Application;KeyPreview=true;
+            ShowInTaskbar=true;Icon=Program.AppIcon;KeyPreview=true;
             view.Dock=DockStyle.Fill;
             Controls.Add(view);
             poll.Interval=85;poll.Tick+=Poll;poll.Start();
@@ -234,7 +243,7 @@ namespace McPlaytime {
             Activated+=delegate{active=true;armed=false;Post("resume");};
             Deactivate+=delegate{active=false;armed=false;Post("pause");};
             Resize+=delegate{if(WindowState==FormWindowState.Minimized)Post("pause");};
-            tray=new NotifyIcon{Icon=SystemIcons.Application,Text="McPlaytime Arcade",Visible=true};
+            tray=new NotifyIcon{Icon=Program.AppIcon,Text="McPlaytime Arcade",Visible=true};
             var menu=new ContextMenuStrip();
             menu.Items.Add("Open menu",null,delegate{ShowMenu();});
             menu.Items.Add("Settings",null,delegate{ShowMenu();OpenSettings(false);});
@@ -278,7 +287,11 @@ namespace McPlaytime {
                 Fallback("Microsoft Edge WebView2 Runtime is required. Install it from Microsoft and reopen McPlaytime.\r\n"+ex.Message);
             }
             if(setup){
-                try{settings.SetStartup(true);settings.DesktopShortcut();settings.Save();}
+                try{
+                    if(!File.Exists(settings.Ini)){settings.SetStartup(true);settings.Save();}
+                    else if(settings.Startup)settings.SetStartup(true);
+                    settings.DesktopShortcut();
+                }
                 catch(Exception ex){status="Startup shortcut could not be created: "+ex.Message;}
                 OpenSettings(false);
             }
@@ -421,7 +434,7 @@ namespace McPlaytime {
         readonly Screen[] screens;
         internal int Action{get;private set;}
         internal SettingsDialog(LocalSettings s,string version,bool rollback,bool checking){
-            settings=s;Text="McPlaytime Arcade Settings";Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
+            settings=s;Text="McPlaytime Arcade Settings";Icon=Program.AppIcon;Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(720,446);
             Controls.Add(new Label{Text="McPlaytime Arcade",Font=new Font("Segoe UI",17,FontStyle.Bold),AutoSize=true,Location=new Point(22,14)});
             Controls.Add(new Label{Text="Interface "+version+"  •  Steam opens in Big Picture mode",AutoSize=true,Location=new Point(24,52)});

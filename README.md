@@ -13,6 +13,12 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
+## Update the Windows app icon (host 1.0.1)
+
+![McPlaytime mini arcade icon](launcher/McPlaytime-arcade-preview.png)
+
+The app, desktop shortcut, taskbar, and system tray now use a custom neon miniature arcade cabinet icon. If you already installed McPlaytime, exit it from the system tray, download and extract the current project ZIP, and run `Install.cmd` again. Existing settings and startup preference are retained. This native-host update cannot be delivered by the HTML-only interface updater.
+
 ## Daily use
 
 - Arrow keys, mouse, or compatible arcade controller: choose a tile. Enter, A, or the first joystick button: open it.
