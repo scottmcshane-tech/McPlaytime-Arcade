@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+*.log
+*.exe
+*.dll
+*.nupkg
+node_modules/
+settings.ini
+ui-state.json
+webview-profile/

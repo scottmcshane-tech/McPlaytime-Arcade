@@ -1,0 +1,28 @@
+name: Verify McPlaytime
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the actual Windows installer
+        shell: cmd
+        run: Install.cmd --build-only
+      - name: Verify the published interface checksum
+        shell: pwsh
+        run: |
+          $manifest = Get-Content release.json -Raw | ConvertFrom-Json
+          $hash = (Get-FileHash "releases/$($manifest.version)/index.html" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $manifest.sha256) { throw "Interface checksum mismatch" }
+      - name: Browser smoke test
+        shell: pwsh
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install chromium
+          node tests/browser-smoke.cjs
