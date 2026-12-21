@@ -113,7 +113,7 @@ namespace McPlaytime {
                 t.InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,link,new object[]{Path.GetDirectoryName(Application.ExecutablePath)});
                 t.InvokeMember("Description",BindingFlags.SetProperty,null,link,new object[]{description});
                 // A versioned icon filename also refreshes Explorer's cached shortcut artwork on upgrade.
-                string iconPath=Path.Combine(Path.GetDirectoryName(Application.ExecutablePath),"McPlaytime-arcade-v1.ico");
+                string iconPath=Path.Combine(Path.GetDirectoryName(Application.ExecutablePath),"McPlaytime-arcade-v2.ico");
                 t.InvokeMember("IconLocation",BindingFlags.SetProperty,null,link,new object[]{(File.Exists(iconPath)?iconPath:Application.ExecutablePath)+",0"});
                 t.InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
             }finally{
@@ -127,7 +127,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.2";
+        internal const string HostVersion="1.0.3";
         internal const string BundledVersion="1.0.0";
         const string BaseUrl="https://raw.githubusercontent.com/scottmcshane-tech/McPlaytime-Arcade/main/";
         readonly string root=LocalSettings.Root,ui=LocalSettings.UiRoot;
@@ -375,15 +375,40 @@ namespace McPlaytime {
             if(checking){if(manual)MessageBox.Show(this,"An update check is already running.");return;}
             checking=true;
             SetStatus("Checking for updates...");
-            string before=updates.Current;
+            string before=updates.Current,message="";
             try{
-                string message=await updates.DownloadUpdate();
-                SetStatus(message);
-                if(updates.Current!=before&&coreReady&&active&&!configuring&&WindowState!=FormWindowState.Minimized)NavigateCurrent();
-                if(manual&&!IsDisposed)MessageBox.Show(this,message,"McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                try{
+                    message=await updates.DownloadUpdate();
+                    SetStatus(message);
+                    if(updates.Current!=before&&coreReady&&active&&!configuring&&WindowState!=FormWindowState.Minimized)NavigateCurrent();
+                }catch(Exception ex){
+                    message="Interface update unavailable — current menu retained. "+ex.Message;
+                    SetStatus("Interface update unavailable — version retained.");
+                }
+                HostUpdates.Manifest host=null;
+                try{host=await HostUpdates.Check(UpdateStore.HostVersion);}
+                catch(Exception ex){
+                    if(manual&&!IsDisposed)MessageBox.Show(this,message+"\r\n\r\nWindows app update check unavailable: "+ex.Message,"McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return;
+                }
+                if(IsDisposed)return;
+                if(host==null){
+                    if(manual)MessageBox.Show(this,message+"\r\n\r\nWindows app "+UpdateStore.HostVersion+" is up to date.","McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return;
+                }
+                SetStatus("Windows app "+host.version+" is available — open Settings to update.");
+                if(!manual)return;
+                if(MessageBox.Show(this,"Windows app "+host.version+" is available. Your games and settings will be kept.\r\n\r\nDownload the verified installer from your McPlaytime GitHub repository and install it now? The installer is not digitally signed and will reopen McPlaytime when complete.","Update McPlaytime Windows app",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                configuring=true;Post("pause");SetStatus("Downloading Windows app "+host.version+"...");
+                try{
+                    string folder=await HostUpdates.Prepare(host,UpdateStore.HostVersion,LocalSettings.Root);
+                    if(IsDisposed)return;
+                    HostUpdates.LaunchInstaller(folder);
+                    SetStatus("Installer started. McPlaytime will reopen after the upgrade.");
+                }finally{configuring=false;armed=false;Post("resume");}
             }catch(Exception ex){
-                SetStatus("Offline or update unavailable — version retained.");
-                if(manual&&!IsDisposed)MessageBox.Show(this,"No update installed. Your current menu is safe.\r\n"+ex.Message,"McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                SetStatus("Windows update not installed — current app retained.");
+                if(manual&&!IsDisposed)MessageBox.Show(this,"Could not prepare the Windows update.\r\n"+ex.Message,"McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }finally{checking=false;}
         }
         void OpenSettings(bool unused){

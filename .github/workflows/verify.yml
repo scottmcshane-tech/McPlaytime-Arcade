@@ -17,13 +17,22 @@ jobs:
       - name: Verify in-place host upgrade and settings preservation
         shell: pwsh
         run: ./tests/upgrade-smoke.ps1
+      - name: Verify native updater validation
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+          $test = Join-Path $env:TEMP "HostUpdateSmoke.exe"
+          & $csc /nologo /target:exe /platform:x64 /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll "/out:$test" launcher/HostUpdates.cs tests/host-update-smoke.cs
+          if ($LASTEXITCODE -ne 0) { throw "Host update smoke build failed" }
+          & $test
+          if ($LASTEXITCODE -ne 0) { throw "Host update smoke test failed" }
       - name: Verify installed arcade icon
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
           $bin = Join-Path $env:LOCALAPPDATA "McPlaytimeArcade/bin"
-          $asset = Join-Path $bin "McPlaytime-arcade-v1.ico"
-          if ((Get-FileHash $asset).Hash -ne (Get-FileHash "launcher/McPlaytime-arcade-v1.ico").Hash) { throw "Shortcut icon mismatch" }
+          $asset = Join-Path $bin "McPlaytime-arcade-v2.ico"
+          if ((Get-FileHash $asset).Hash -ne (Get-FileHash "launcher/McPlaytime-arcade-v2.ico").Hash) { throw "Shortcut icon mismatch" }
           $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $bin "McPlaytime.exe"))
           try {
             $bitmap = $icon.ToBitmap()

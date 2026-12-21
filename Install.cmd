@@ -14,6 +14,10 @@ if not exist "launcher\Launcher.cs" (
  echo ERROR: Extract the complete GitHub ZIP before running Install.cmd.
  goto failed
 )
+if not exist "launcher\HostUpdates.cs" (
+ echo ERROR: The bundled update component is missing.
+ goto failed
+)
 if not exist "launcher\Upgrade.cs" (
  echo ERROR: The bundled upgrade helper is missing.
  goto failed
@@ -22,7 +26,7 @@ if not exist "releases\1.0.0\index.html" (
  echo ERROR: The bundled interface is missing.
  goto failed
 )
-if not exist "launcher\McPlaytime-arcade-v1.ico" (
+if not exist "launcher\McPlaytime-arcade-v2.ico" (
  echo ERROR: The bundled arcade icon is missing.
  goto failed
 )
@@ -67,12 +71,12 @@ if not exist "%LOADER%" (
 set "PAYLOAD=%SDK%\payload"
 mkdir "%PAYLOAD%" || goto failed
 echo Building Windows application...
-"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:"%LIB%\Microsoft.Web.WebView2.Core.dll" /reference:"%LIB%\Microsoft.Web.WebView2.WinForms.dll" /win32manifest:"launcher\Launcher.manifest" /win32icon:"launcher\McPlaytime-arcade-v1.ico" /out:"%PAYLOAD%\McPlaytime.exe" "launcher\Launcher.cs"
+"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:"%LIB%\Microsoft.Web.WebView2.Core.dll" /reference:"%LIB%\Microsoft.Web.WebView2.WinForms.dll" /win32manifest:"launcher\Launcher.manifest" /win32icon:"launcher\McPlaytime-arcade-v2.ico" /out:"%PAYLOAD%\McPlaytime.exe" "launcher\Launcher.cs" "launcher\HostUpdates.cs"
 if errorlevel 1 goto failed
 copy /y "%LIB%\Microsoft.Web.WebView2.Core.dll" "%PAYLOAD%\" >nul || goto failed
 copy /y "%LIB%\Microsoft.Web.WebView2.WinForms.dll" "%PAYLOAD%\" >nul || goto failed
 copy /y "%LOADER%" "%PAYLOAD%\WebView2Loader.dll" >nul || goto failed
-copy /y "launcher\McPlaytime-arcade-v1.ico" "%PAYLOAD%\" >nul || goto failed
+copy /y "launcher\McPlaytime-arcade-v2.ico" "%PAYLOAD%\" >nul || goto failed
 echo Preparing the installation or in-place upgrade...
 "%CSC%" /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 /out:"%SDK%\McPlaytimeUpgrade.exe" "launcher\Upgrade.cs"
 if errorlevel 1 goto failed

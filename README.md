@@ -13,11 +13,13 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.2)
+## Upgrade the Windows app (host 1.0.3)
 
-![McPlaytime mini arcade icon](launcher/McPlaytime-arcade-preview.png)
+![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
-The app, desktop shortcut, taskbar, and system tray use a custom neon miniature arcade cabinet icon. To upgrade, download and extract the current project ZIP, then run `Install.cmd` again. The installer detects the existing app, builds the replacement, asks only the installed McPlaytime process to close normally, and swaps its application folder. No separate uninstall is needed. Existing settings, startup preference, game paths, interface history and WebView2 profile are preserved; Steam, RetroBat, and LUMOplay are not closed or modified. If a dialog or an unresponsive launcher prevents a normal close, exit McPlaytime from its tray and retry. Unexpected files in the old application folder are kept in a recovery folder, and a failed swap attempts to restore the previous application. Native host updates still require running a new installer; interface updates continue to arrive automatically.
+The app, desktop shortcut, taskbar, and system tray use a custom neon miniature arcade cabinet icon. To upgrade, download and extract the current project ZIP, then run `Install.cmd` again. The installer detects the existing app, builds the replacement, asks only the installed McPlaytime process to close normally, and swaps its application folder. No separate uninstall is needed. Existing settings, startup preference, game paths, interface history and WebView2 profile are preserved; Steam, RetroBat, and LUMOplay are not closed or modified. If a dialog or an unresponsive launcher prevents a normal close, exit McPlaytime from its tray and retry. Unexpected files in the old application folder are kept in a recovery folder, and a failed swap attempts to restore the previous application. Install 1.0.3 once to enable future in-app Windows updates. After that, select **Settings → Check for updates** and confirm a newer Windows version if offered. The app downloads an exact commit's fixed installer files from GitHub, checks each SHA-256 digest, and runs the verified installer locally with your existing Windows permissions. No manual ZIP download is needed for future versions. Native installation is never unattended; the source-based installer is unsigned and the repository remains the trust root. Interface updates continue automatically.
+
+[Preview the projector arcade menu](previews/McPlaytime-1.0.1.jpg)
 
 ## Daily use
 
@@ -32,22 +34,22 @@ The app, desktop shortcut, taskbar, and system tray use a custom neon miniature 
 
 The native host and the interface are separate. At sign-in/launch (and periodically while the menu is active), the host reads the repository's trusted HTTPS `release.json` manifest and downloads **only** the versioned HTML interface. The SHA-256 checksum must match before it switches versions. It preserves the prior version and all local settings; if offline or a checksum fails, the installed version remains usable. Settings includes Check for updates and Restore previous version. A restored version is not automatically reinstalled until a newer release is published. The interface has no external network access and can call only a fixed set of launcher actions.
 
-**New artwork, animations, typography, layout, and other interface changes** can be released automatically. A change to the native Windows host itself requires downloading and running a newer installer; automatic replacement of executable code is intentionally not enabled. The public repository is the update trust root: secure the GitHub account with 2FA, review approved commits, and restrict write access. Checksums verify integrity, not independence from the repository owner.
+**New artwork, animations, typography, layout, and other interface changes** can be released automatically. Native host updates are detected and offered through the in-app update check; installing one requires an explicit confirmation. The public repository is the update trust root: secure the GitHub account with 2FA, review approved commits, and restrict write access. Checksums verify integrity, not independence from the repository owner.
 
 Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folders, settings, WebView2 profile). ROMs, games, controller settings from the other programs, and personal data are not uploaded. No telemetry.
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.0/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.1/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
-1. Make a new version folder, e.g. `releases/1.0.1/index.html`. Do not overwrite published version folders.
+1. Make a new version folder, e.g. `releases/1.0.2/index.html`. Do not overwrite published version folders.
 2. Test the HTML in a browser and, when possible, on Windows.
-3. Generate the manifest: `python tests/make-release.py 1.0.1` (or compute SHA-256 manually).
+3. Generate the manifest: `python tests/make-release.py 1.0.2` (or compute SHA-256 manually).
 4. Commit the new folder and `release.json` together. The next update check receives that version.
 5. Keep the initial bundled interface and prior releases available for recovery.
 
-The native host is in `launcher/Launcher.cs`. Any host contract change should raise `minimumHost` in the manifest and be delivered with a new installer.
+The native host is in `launcher/Launcher.cs`. Any host contract change should raise `minimumHost` in the interface manifest. For a Windows release, commit the complete installer source first, then publish `host-release.json` with its version, exact commit SHA, and SHA-256 hashes of all seven files listed in `HostUpdates.Files`. Never change a published source commit. The installer is always built locally and confirmed by the user.
 
 ## Remove
 

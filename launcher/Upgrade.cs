@@ -10,7 +10,7 @@ static class Upgrade {
         "Microsoft.Web.WebView2.Core.dll",
         "Microsoft.Web.WebView2.WinForms.dll",
         "WebView2Loader.dll",
-        "McPlaytime-arcade-v1.ico"
+        "McPlaytime-arcade-v2.ico"
     };
 
     static int Main(string[] args) {
@@ -94,7 +94,8 @@ static class Upgrade {
                     foreach(string path in Directory.GetFileSystemEntries(previous)) {
                         FileAttributes attrs = File.GetAttributes(path);
                         if((attrs & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
-                           !Array.Exists(Payload, name => String.Equals(name, Path.GetFileName(path), StringComparison.OrdinalIgnoreCase))) {
+                           !Array.Exists(Payload, name => String.Equals(name, Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)) &&
+                           !String.Equals("McPlaytime-arcade-v1.ico",Path.GetFileName(path),StringComparison.OrdinalIgnoreCase)) {
                             known = false;
                             break;
                         }
