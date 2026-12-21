@@ -13,13 +13,17 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.3)
+## Upgrade the Windows app (host 1.0.4)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
 The app, desktop shortcut, taskbar, and system tray use a custom neon miniature arcade cabinet icon. To upgrade, download and extract the current project ZIP, then run `Install.cmd` again. The installer detects the existing app, builds the replacement, asks only the installed McPlaytime process to close normally, and swaps its application folder. No separate uninstall is needed. Existing settings, startup preference, game paths, interface history and WebView2 profile are preserved; Steam, RetroBat, and LUMOplay are not closed or modified. If a dialog or an unresponsive launcher prevents a normal close, exit McPlaytime from its tray and retry. Unexpected files in the old application folder are kept in a recovery folder, and a failed swap attempts to restore the previous application. Install 1.0.3 once to enable future in-app Windows updates. After that, select **Settings → Check for updates** and confirm a newer Windows version if offered. The app downloads an exact commit's fixed installer files from GitHub, checks each SHA-256 digest, and runs the verified installer locally with your existing Windows permissions. No manual ZIP download is needed for future versions. Native installation is never unattended; the source-based installer is unsigned and the repository remains the trust root. Interface updates continue automatically.
 
-[Preview the projector arcade menu](previews/McPlaytime-1.0.1.jpg)
+[Preview the latest menu](previews/McPlaytime-1.0.2.jpg)
+
+## Steam icon attribution
+
+The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.1](https://github.com/FortAwesome/Font-Awesome/blob/7.x/svgs/brands/steam.svg) (Fonticons, Inc.; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with a blue color treatment. Steam and the Steam logo are trademarks of Valve Corporation. McPlaytime is a personal launcher and is not affiliated with or endorsed by Valve.
 
 ## Daily use
 
@@ -40,12 +44,12 @@ Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folder
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.1/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.2/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
-1. Make a new version folder, e.g. `releases/1.0.2/index.html`. Do not overwrite published version folders.
+1. Make a new version folder, e.g. `releases/1.0.3/index.html`. Do not overwrite published version folders.
 2. Test the HTML in a browser and, when possible, on Windows.
-3. Generate the manifest: `python tests/make-release.py 1.0.2` (or compute SHA-256 manually).
+3. Generate the manifest: `python tests/make-release.py 1.0.3` (or compute SHA-256 manually).
 4. Commit the new folder and `release.json` together. The next update check receives that version.
 5. Keep the initial bundled interface and prior releases available for recovery.
 

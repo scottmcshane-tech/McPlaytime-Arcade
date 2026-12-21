@@ -127,7 +127,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.3";
+        internal const string HostVersion="1.0.4";
         internal const string BundledVersion="1.0.0";
         const string BaseUrl="https://raw.githubusercontent.com/scottmcshane-tech/McPlaytime-Arcade/main/";
         readonly string root=LocalSettings.Root,ui=LocalSettings.UiRoot;
@@ -200,7 +200,7 @@ namespace McPlaytime {
                 var m=json.Deserialize<Manifest>(Encoding.UTF8.GetString(raw).TrimStart('\uFEFF'));
                 if(m==null||!ValidVersion(m.version)||!ValidVersion(m.minimumHost)||m.sha256==null||!Regex.IsMatch(m.sha256,@"^[a-fA-F0-9]{64}$"))throw new IOException("The update manifest is invalid.");
                 if(new Version(m.minimumHost).CompareTo(new Version(HostVersion))>0)return "A new Windows launcher installer is required.";
-                if(new Version(m.version).CompareTo(new Version(Current))<=0)return "McPlaytime is up to date.";
+                if(new Version(m.version).CompareTo(new Version(Current))<=0)return "Menu "+Current+" is up to date.";
                 if(ValidVersion(Blocked)&&new Version(m.version).CompareTo(new Version(Blocked))<=0)return "That version was rolled back; waiting for a newer update.";
                 byte[] data=await ReadLimited(client,BaseUrl+"releases/"+m.version+"/index.html",4*1024*1024);
                 if(!String.Equals(Digest(data),m.sha256,StringComparison.OrdinalIgnoreCase))throw new IOException("The update checksum did not match. Current version retained.");
@@ -307,7 +307,7 @@ namespace McPlaytime {
             if(!coreReady||IsDisposed)return;
             try{view.CoreWebView2.PostWebMessageAsString(text);}catch{}
         }
-        void SetStatus(string s){status=s;if(pageReady)Post("status:Version "+updates.Current+"  •  "+s);}
+        void SetStatus(string s){status=s;if(pageReady)Post("status:App "+UpdateStore.HostVersion+"  •  Menu "+updates.Current+"  •  "+s);}
         void MessageReceived(object sender,CoreWebView2WebMessageReceivedEventArgs e){
             if(!String.Equals(e.Source,updates.Url(shownVersion),StringComparison.OrdinalIgnoreCase))return;
             string cmd;
