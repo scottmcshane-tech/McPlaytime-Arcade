@@ -40,6 +40,20 @@ const assert = require("assert");
  const reducedSnap=await hosted.locator("#hyperspace").evaluate(x=>x.toDataURL());
  await hosted.waitForTimeout(250);
  assert.equal(await hosted.locator("#hyperspace").evaluate(x=>x.toDataURL()),reducedSnap);
+ const sequence=await hosted.evaluate(()=>{
+   const canvas=document.getElementById("hyperspace"),checks=[];
+   for(let i=0;i<6;i++){
+     const t=i*24;
+     drawWorld(t+5);const moving=canvas.toDataURL();
+     drawWorld(t+6);const animated=canvas.toDataURL()!==moving;
+     drawWorld(t+18.2);const held=canvas.toDataURL();
+     drawWorld(t+19.6);const stopped=canvas.toDataURL()===held;
+     drawWorld(t+22);const changed=canvas.toDataURL()!==held;
+     checks.push({animated,stopped,changed,next:worldState(t+24).i});
+   }
+   drawWorld(0);return checks;
+ });
+ for(const [i,s] of sequence.entries()){assert(s.animated&&s.stopped&&s.changed,"world animation "+i);assert.equal(s.next,(i+1)%6)}
  await hosted.getByRole("button",{name:"Open Steam",exact:true}).click();
  assert((await hosted.evaluate(()=>window.__out)).includes("launch:0"));
  await hosted.getByRole("button",{name:"Settings"}).click();assert((await hosted.evaluate(()=>window.__out)).includes("settings"));
