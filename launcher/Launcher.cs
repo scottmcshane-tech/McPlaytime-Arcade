@@ -240,7 +240,7 @@ namespace McPlaytime {
             menu.Items.Add("Settings",null,delegate{ShowMenu();OpenSettings(false);});
             menu.Items.Add("Check for updates",null,async delegate{ShowMenu();await CheckUpdate(true);});
             menu.Items.Add("Exit",null,delegate{Close();});tray.ContextMenuStrip=menu;tray.DoubleClick+=delegate{ShowMenu();};
-            Shown+=async delegate{await Init();}
+            Shown+=async delegate{await Init();};
         }
         protected override void OnHandleCreated(EventArgs e){
             base.OnHandleCreated(e);hotkey=Native.RegisterHotKey(Handle,77,0x0001|0x0002|0x4000,(uint)Keys.M);
