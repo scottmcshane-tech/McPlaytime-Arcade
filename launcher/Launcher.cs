@@ -127,7 +127,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.4";
+        internal const string HostVersion="1.0.5";
         internal const string BundledVersion="1.0.0";
         const string BaseUrl="https://raw.githubusercontent.com/scottmcshane-tech/McPlaytime-Arcade/main/";
         readonly string root=LocalSettings.Root,ui=LocalSettings.UiRoot;
@@ -189,20 +189,21 @@ namespace McPlaytime {
             }
         }
         static string Digest(byte[] data){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(data)).Replace("-","").ToLowerInvariant();}
-        internal async Task<string> DownloadUpdate(){
+        internal async Task<string> DownloadUpdate(bool manual){
             ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
             using(var handler=new HttpClientHandler{AllowAutoRedirect=false})
             using(var client=new HttpClient(handler)){
                 client.Timeout=TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("McPlaytimeArcade/"+HostVersion);
-                client.DefaultRequestHeaders.CacheControl=new System.Net.Http.Headers.CacheControlHeaderValue{NoCache=true};
-                byte[] raw=await ReadLimited(client,BaseUrl+"release.json",8192);
+                client.DefaultRequestHeaders.CacheControl=new System.Net.Http.Headers.CacheControlHeaderValue{NoCache=true,NoStore=true,MaxAge=TimeSpan.Zero};
+                client.DefaultRequestHeaders.Pragma.ParseAdd("no-cache");
+                byte[] raw=await HostUpdates.ReadManifest("release.json",manual);
                 var m=json.Deserialize<Manifest>(Encoding.UTF8.GetString(raw).TrimStart('\uFEFF'));
                 if(m==null||!ValidVersion(m.version)||!ValidVersion(m.minimumHost)||m.sha256==null||!Regex.IsMatch(m.sha256,@"^[a-fA-F0-9]{64}$"))throw new IOException("The update manifest is invalid.");
                 if(new Version(m.minimumHost).CompareTo(new Version(HostVersion))>0)return "A new Windows launcher installer is required.";
                 if(new Version(m.version).CompareTo(new Version(Current))<=0)return "Menu "+Current+" is up to date.";
                 if(ValidVersion(Blocked)&&new Version(m.version).CompareTo(new Version(Blocked))<=0)return "That version was rolled back; waiting for a newer update.";
-                byte[] data=await ReadLimited(client,BaseUrl+"releases/"+m.version+"/index.html",4*1024*1024);
+                byte[] data=await ReadLimited(client,BaseUrl+"releases/"+m.version+"/index.html?check="+Guid.NewGuid().ToString("N"),4*1024*1024);
                 if(!String.Equals(Digest(data),m.sha256,StringComparison.OrdinalIgnoreCase))throw new IOException("The update checksum did not match. Current version retained.");
                 string folder=Path.Combine(ui,m.version);
                 Directory.CreateDirectory(folder);
@@ -378,7 +379,7 @@ namespace McPlaytime {
             string before=updates.Current,message="";
             try{
                 try{
-                    message=await updates.DownloadUpdate();
+                    message=await updates.DownloadUpdate(manual);
                     SetStatus(message);
                     if(updates.Current!=before&&coreReady&&active&&!configuring&&WindowState!=FormWindowState.Minimized)NavigateCurrent();
                 }catch(Exception ex){
@@ -386,7 +387,7 @@ namespace McPlaytime {
                     SetStatus("Interface update unavailable — version retained.");
                 }
                 HostUpdates.Manifest host=null;
-                try{host=await HostUpdates.Check(UpdateStore.HostVersion);}
+                try{host=await HostUpdates.Check(UpdateStore.HostVersion,manual);}
                 catch(Exception ex){
                     if(manual&&!IsDisposed)MessageBox.Show(this,message+"\r\n\r\nWindows app update check unavailable: "+ex.Message,"McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Information);
                     return;

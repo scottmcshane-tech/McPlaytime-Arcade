@@ -38,12 +38,19 @@ static class HostUpdateSmoke {
         // GitHub's public raw endpoint may briefly serve the prior manifest.
         for(int n=0;n<8;n++){
             try{
-                offered=HostUpdates.Check("1.0.3").GetAwaiter().GetResult();
+                offered=HostUpdates.Check("1.0.3",true).GetAwaiter().GetResult();
                 if(offered!=null&&offered.version==expected)break;
             }catch(Exception e){Console.WriteLine("Waiting for published update: "+e.Message);}
             Thread.Sleep(3000);
         }
         if(offered==null||offered.version!=expected)throw new IOException("The new Windows release is not available at its public update endpoint.");
+        var expectedMenu=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText("release.json"));
+        foreach(bool manual in new bool[]{true,false}){
+            var menu=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(Encoding.UTF8.GetString(HostUpdates.ReadManifest("release.json",manual).GetAwaiter().GetResult()));
+            if(!Object.Equals(menu["version"],expectedMenu["version"])||!Object.Equals(menu["sha256"],expectedMenu["sha256"]))
+                throw new IOException("A fresh menu manifest check did not return the published version.");
+            Console.WriteLine("Fresh "+(manual?"manual":"automatic")+" menu check found "+menu["version"]+".");
+        }
         string root=Path.Combine(Path.GetTempPath(),"McPlaytime-Online-Smoke-"+Guid.NewGuid().ToString("N"));
         try{
             string folder=HostUpdates.Prepare(offered,"1.0.3",root).GetAwaiter().GetResult();

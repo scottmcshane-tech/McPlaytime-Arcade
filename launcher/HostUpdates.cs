@@ -18,6 +18,7 @@ namespace McPlaytime {
     // not an independent code signature. No arbitrary download URLs or paths.
     internal static class HostUpdates {
         const string Repo="https://raw.githubusercontent.com/scottmcshane-tech/McPlaytime-Arcade/";
+        const string Api="https://api.github.com/repos/scottmcshane-tech/McPlaytime-Arcade/contents/";
         internal static readonly string[] Files={
             "Install.cmd","launcher/Launcher.cs","launcher/HostUpdates.cs",
             "launcher/Upgrade.cs","launcher/Launcher.manifest",
@@ -46,7 +47,8 @@ namespace McPlaytime {
             var c=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false});
             c.Timeout=TimeSpan.FromSeconds(25);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("McPlaytimeArcadeUpdater/1.0");
-            c.DefaultRequestHeaders.CacheControl=new System.Net.Http.Headers.CacheControlHeaderValue{NoCache=true};
+            c.DefaultRequestHeaders.CacheControl=new System.Net.Http.Headers.CacheControlHeaderValue{NoCache=true,NoStore=true,MaxAge=TimeSpan.Zero};
+            c.DefaultRequestHeaders.Pragma.ParseAdd("no-cache");
             return c;
         }
         static async Task<byte[]> Read(HttpClient c,string url,int max) {
@@ -66,11 +68,30 @@ namespace McPlaytime {
                 }
             }
         }
-        internal static async Task<Manifest> Check(string installed) {
-            using(var c=Client()) {
-                var m=Parse(await Read(c,Repo+"main/host-release.json",8192));
-                return new Version(m.version)>new Version(installed)?m:null;
+        internal static async Task<byte[]> ReadManifest(string name,bool interactive) {
+            if(name!="release.json"&&name!="host-release.json")throw new IOException("Unsupported release manifest.");
+            string nonce=Guid.NewGuid().ToString("N");
+            // Manual checks use GitHub's repository Contents API first, avoiding
+            // a stale response from the public raw CDN. No token is required for
+            // the public repository. Fall back to a cache-busted raw request.
+            if(interactive) {
+                try {
+                    using(var c=Client()) {
+                        c.Timeout=TimeSpan.FromSeconds(10);
+                        c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github.raw+json");
+                        c.DefaultRequestHeaders.Add("X-GitHub-Api-Version","2022-11-28");
+                        byte[] data=await Read(c,Api+name+"?ref=main&check="+nonce,8192);
+                        var obj=new JavaScriptSerializer().DeserializeObject(Encoding.UTF8.GetString(data).TrimStart('\uFEFF')) as Dictionary<string,object>;
+                        if(obj==null||!obj.ContainsKey("version"))throw new IOException("Unexpected repository manifest response.");
+                        return data;
+                    }
+                }catch(Exception){/* public API rate limit, network issue, or unsupported response: use raw CDN */}
             }
+            using(var c=Client())return await Read(c,Repo+"main/"+name+"?check="+nonce,8192);
+        }
+        internal static async Task<Manifest> Check(string installed,bool interactive=false) {
+            var m=Parse(await ReadManifest("host-release.json",interactive));
+            return new Version(m.version)>new Version(installed)?m:null;
         }
         internal static void Verify(byte[] data,string expected) {
             using(var sha=SHA256.Create()) {

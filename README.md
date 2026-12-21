@@ -13,7 +13,7 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.4)
+## Upgrade the Windows app (host 1.0.5)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
@@ -35,6 +35,8 @@ The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.
 - Disable Steam and LUMOplay's own automatic startup if they compete with the launcher. Windows sign-in is required; the installer does not change sign-in settings.
 
 ## Automatic updates
+
+Version 1.0.5 bypasses cached manifest responses by adding a unique request identifier. Manual update checks first query the public GitHub repository Contents API and fall back to a fresh raw download, so recently published menu or Windows releases are less likely to be hidden by an older CDN response. No GitHub credentials are stored or required.
 
 The native host and the interface are separate. At sign-in/launch (and periodically while the menu is active), the host reads the repository's trusted HTTPS `release.json` manifest and downloads **only** the versioned HTML interface. The SHA-256 checksum must match before it switches versions. It preserves the prior version and all local settings; if offline or a checksum fails, the installed version remains usable. Settings includes Check for updates and Restore previous version. A restored version is not automatically reinstalled until a newer release is published. The interface has no external network access and can call only a fixed set of launcher actions.
 
