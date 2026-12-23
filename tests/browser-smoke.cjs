@@ -9,6 +9,17 @@ const assert = require("assert");
  const {version}=require("../release.json");
  const url=pathToFileURL(resolve(__dirname,"../releases",version,"index.html")).href;
  await page.goto(url);await page.waitForTimeout(200);
+ const checkBorder=async p=>{
+   const b=await p.evaluate(()=>{
+     const el=document.querySelector(".sinden-border"),c=getComputedStyle(el),white=getComputedStyle(el,"::before"),r=el.getBoundingClientRect(),button=document.querySelector(".tile"),br=button.getBoundingClientRect();
+     return {outer:parseFloat(c.borderTopWidth),white:parseFloat(white.borderTopWidth),blackColor:c.borderTopColor,whiteColor:white.borderTopColor,pointer:c.pointerEvents,width:r.width,height:r.height,vw:innerWidth,vh:innerHeight,scrollHeight:document.documentElement.scrollHeight,hit:document.elementFromPoint(br.x+br.width/2,br.y+br.height/2)?.closest(".tile")===button};
+   });
+   assert(Math.abs(b.outer-b.vh*.03)<=1);
+   assert(Math.abs(b.white-b.vh*.02)<=1);
+   assert.equal(b.blackColor,"rgb(0, 0, 0)");assert.equal(b.whiteColor,"rgb(255, 255, 255)");
+   assert.equal(b.pointer,"none");assert.equal(b.width,b.vw);assert.equal(b.height,b.vh);assert(b.scrollHeight<=b.vh+1);assert(b.hit);
+ };
+ await checkBorder(page);
  assert(await page.getByRole("button",{name:"Open Steam",exact:true}).isVisible());
  const spaceSnap=await page.locator("#hyperspace").evaluate(x=>x.toDataURL());
  const neonSnap=await page.locator("#neon").evaluate(x=>x.toDataURL());
@@ -35,7 +46,7 @@ const assert = require("assert");
  const hosted=await browser.newPage({viewport:{width:1920,height:1080},reducedMotion:"reduce"});
  hosted.on("pageerror",e=>errs.push(e.message));
  await hosted.addInitScript(()=>{window.__out=[];if(!window.chrome)window.chrome={};window.chrome.webview={postMessage:m=>window.__out.push(m),addEventListener:(type,cb)=>window.__receive=cb}});
- await hosted.goto(url);
+ await hosted.goto(url);await checkBorder(hosted);
  assert((await hosted.evaluate(()=>window.__out)).includes("ready"));
  const reducedSnap=await hosted.locator("#hyperspace").evaluate(x=>x.toDataURL());
  await hosted.waitForTimeout(250);
