@@ -58,6 +58,57 @@ namespace McPlaytime {
             public uint size,flags,x,y,z,r,u,v,buttons,buttonNumber,pov,reserved1,reserved2;
         }
     }
+    // Shared four-direction input reader for the launcher and native settings.
+    sealed class PadReader {
+        bool xinputAvailable=true,winmmAvailable=true,armed=false;
+        int last;
+        internal void Reset(){armed=false;last=0;}
+        internal int Next(){
+            int command=Read();
+            if(command==0)armed=true;
+            int result=armed&&command!=0&&last==0?command:0;
+            last=command;return result;
+        }
+        static int Axes(int x,int y,int threshold){
+            if(Math.Abs(x)>=Math.Abs(y)&&Math.Abs(x)>threshold)return x<0?-1:1;
+            if(Math.Abs(y)>threshold)return y<0?-2:2;
+            return 0;
+        }
+        int Read(){
+            int command=0;
+            if(xinputAvailable)try{
+                for(uint i=0;i<4;i++){
+                    Native.XState s;if(Native.XInputGetState(i,out s)!=0)continue;
+                    if((s.buttons&0x1000)!=0)return 3;
+                    if((s.buttons&0x2000)!=0)return 4;
+                    if((s.buttons&0x0004)!=0)command=-1;
+                    else if((s.buttons&0x0008)!=0)command=1;
+                    else if((s.buttons&0x0001)!=0)command=-2;
+                    else if((s.buttons&0x0002)!=0)command=2;
+                    else {int direction=Axes(s.lx,-(int)s.ly,17000);if(direction!=0)command=direction;}
+                }
+            }catch(DllNotFoundException){xinputAvailable=false;}catch(EntryPointNotFoundException){xinputAvailable=false;}
+            if(command==0&&winmmAvailable)try{
+                for(uint i=0;i<Math.Min(16u,Native.joyGetNumDevs());i++){
+                    Native.JoyState s=new Native.JoyState();s.size=(uint)Marshal.SizeOf(typeof(Native.JoyState));s.flags=255;
+                    if(Native.joyGetPosEx(i,ref s)!=0)continue;
+                    if((s.buttons&1)!=0)return 3;
+                    if((s.buttons&2)!=0)return 4;
+                    if(s.pov<36000){
+                        uint sector=((s.pov+4500)/9000)%4;
+                        command=sector==0?-2:sector==1?1:sector==2?2:-1;
+                    }else{
+                        int direction=Axes((int)s.x-32767,(int)s.y-32767,20500);
+                        if(direction!=0)command=direction;
+                    }
+                }
+            }catch(DllNotFoundException){winmmAvailable=false;}catch(EntryPointNotFoundException){winmmAvailable=false;}
+            return command;
+        }
+        internal static string Message(int command){
+            return command==-1?"left":command==1?"right":command==-2?"up":command==2?"down":command==3?"accept":"back";
+        }
+    }
     sealed class LocalSettings {
         internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"McPlaytimeArcade");
         internal static readonly string UiRoot=Path.Combine(Root,"ui");
@@ -128,7 +179,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.8";
+        internal const string HostVersion="1.0.9";
         internal const string BundledVersion="1.0.0";
         // Approved menu built into the native host so a confirmed Windows update
         // can activate the four-tile interface even if the CDN is unavailable.
@@ -508,8 +559,7 @@ namespace McPlaytime {
         readonly System.Windows.Forms.Timer auto=new System.Windows.Forms.Timer();
         NotifyIcon tray;
         bool coreReady=false,pageReady=false,configuring=false,checking=false,active=false,hotkey=false;
-        bool xinputAvailable=true,winmmAvailable=true,armed=false;
-        int lastPad;
+        readonly PadReader pad=new PadReader();
         string status="",shownVersion="";
         readonly bool setup;
         Panel fallback;
@@ -526,8 +576,8 @@ namespace McPlaytime {
             auto.Interval=60*60*1000;auto.Tick+=async delegate{
                 if(settings.AutoUpdate&&!configuring&&!checking&&active&&WindowState!=FormWindowState.Minimized)await CheckUpdate(false);
             };auto.Start();
-            Activated+=delegate{active=true;armed=false;Post("resume");};
-            Deactivate+=delegate{active=false;armed=false;Post("pause");};
+            Activated+=delegate{active=true;pad.Reset();Post("resume");};
+            Deactivate+=delegate{active=false;pad.Reset();Post("pause");};
             Resize+=delegate{if(WindowState==FormWindowState.Minimized)Post("pause");};
             tray=new NotifyIcon{Icon=Program.AppIcon,Text="McPlaytime Arcade",Visible=true};
             var menu=new ContextMenuStrip();
@@ -640,7 +690,7 @@ namespace McPlaytime {
             WindowState=FormWindowState.Normal;Bounds=settings.TargetScreen().Bounds;Show();BringToFront();
             TopMost=true;Activate();Native.SetForegroundWindow(Handle);TopMost=false;
             if(coreReady&&pageReady){view.Focus();Post("resume");}
-            armed=false;
+            pad.Reset();
             if(coreReady&&shownVersion!=updates.Current)NavigateCurrent();
         }
         void ToDesktop(){Post("pause");WindowState=FormWindowState.Minimized;}
@@ -707,7 +757,7 @@ namespace McPlaytime {
                     if(IsDisposed)return;
                     HostUpdates.LaunchInstaller(folder);
                     SetStatus("Installer started. McPlaytime will reopen after the upgrade.");
-                }finally{configuring=false;armed=false;Post("resume");}
+                }finally{configuring=false;pad.Reset();Post("resume");}
             }catch(Exception ex){
                 SetStatus("Windows update not installed — current app retained.");
                 if(manual&&!IsDisposed)MessageBox.Show(this,"Could not prepare the Windows update.\r\n"+ex.Message,"McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Warning);
@@ -715,13 +765,13 @@ namespace McPlaytime {
         }
         void OpenSettings(bool unused){
             if(configuring||IsDisposed)return;
-            configuring=true;Post("pause");armed=false;
+            configuring=true;Post("pause");pad.Reset();
             int action=0;
             try{
                 using(var dialog=new SettingsDialog(settings,updates.Current,updates.CanRollback,checking)){
                     if(dialog.ShowDialog(this)==DialogResult.OK){action=dialog.Action;Bounds=settings.TargetScreen().Bounds;}
                 }
-            }finally{configuring=false;armed=false;Post("resume");}
+            }finally{configuring=false;pad.Reset();Post("resume");}
             if(action==1){var task=CheckUpdate(true);}
             if(action==2){
                 try{if(updates.Rollback()){SetStatus("Restored version "+updates.Current);NavigateCurrent();}}
@@ -730,28 +780,8 @@ namespace McPlaytime {
             if(action!=2&&coreReady&&shownVersion!=updates.Current&&WindowState!=FormWindowState.Minimized)NavigateCurrent();
         }
         void Poll(object sender,EventArgs e){
-            if(!settings.Controller||!active||configuring||!pageReady||WindowState==FormWindowState.Minimized){armed=false;lastPad=0;return;}
-            int command=0;
-            if(xinputAvailable)try{
-                for(uint i=0;i<4;i++){
-                    Native.XState s;if(Native.XInputGetState(i,out s)!=0)continue;
-                    if((s.buttons&0x1000)!=0){command=3;break;}
-                    if((s.buttons&0x0005)!=0||s.lx<-17000||s.ly>17000)command=-1;
-                    else if((s.buttons&0x000a)!=0||s.lx>17000||s.ly<-17000)command=1;
-                }
-            }catch(DllNotFoundException){xinputAvailable=false;}catch(EntryPointNotFoundException){xinputAvailable=false;}
-            if(command==0&&winmmAvailable)try{
-                for(uint i=0;i<Math.Min(16u,Native.joyGetNumDevs());i++){
-                    Native.JoyState s=new Native.JoyState();s.size=(uint)Marshal.SizeOf(typeof(Native.JoyState));s.flags=255;
-                    if(Native.joyGetPosEx(i,ref s)!=0)continue;
-                    if((s.buttons&1)!=0){command=3;break;}
-                    if(s.x<12000||s.y<12000||s.pov==0||(s.pov>=22500&&s.pov<=31500))command=-1;
-                    else if(s.x>53000||s.y>53000||(s.pov>=4500&&s.pov<=18000))command=1;
-                }
-            }catch(DllNotFoundException){winmmAvailable=false;}catch(EntryPointNotFoundException){winmmAvailable=false;}
-            if(command==0)armed=true;
-            if(armed&&command!=0&&lastPad==0)Post(command==3?"accept":command<0?"left":"right");
-            lastPad=command;
+            if(!settings.Controller||!active||configuring||!pageReady||WindowState==FormWindowState.Minimized){pad.Reset();return;}
+            int command=pad.Next();if(command!=0)Post(PadReader.Message(command));
         }
     }
     sealed class SettingsDialog:Form {
@@ -760,6 +790,9 @@ namespace McPlaytime {
         readonly ComboBox display;
         readonly CheckBox startup,controller,update;
         readonly Screen[] screens;
+        readonly PadReader dialogPad=new PadReader();
+        readonly System.Windows.Forms.Timer dialogPoll=new System.Windows.Forms.Timer();
+        readonly System.Collections.Generic.List<Control> nav=new System.Collections.Generic.List<Control>();
         internal int Action{get;private set;}
         internal SettingsDialog(LocalSettings s,string version,bool rollback,bool checking){
             settings=s;Text="McPlaytime Arcade Settings";Icon=Program.AppIcon;Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
@@ -772,22 +805,45 @@ namespace McPlaytime {
             Controls.Add(new Label{Text="Menu display",AutoSize=true,Location=new Point(24,280)});
             screens=Screen.AllScreens;display=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(163,277),Width=526};
             display.Items.Add("Primary display (automatic)");foreach(Screen sc in screens)display.Items.Add(sc.DeviceName+"  "+sc.Bounds.Width+" × "+sc.Bounds.Height+(sc.Primary?" (primary)":""));
-            display.SelectedIndex=0;for(int i=0;i<screens.Length;i++)if(screens[i].DeviceName==s.Display)display.SelectedIndex=i+1;Controls.Add(display);
+            display.SelectedIndex=0;for(int i=0;i<screens.Length;i++)if(screens[i].DeviceName==s.Display)display.SelectedIndex=i+1;Controls.Add(display);nav.Add(display);
             startup=new CheckBox{Text="Start McPlaytime when Windows signs in",AutoSize=true,Location=new Point(24,318),Checked=s.Startup};
             controller=new CheckBox{Text="Enable arcade controller navigation",AutoSize=true,Location=new Point(24,347),Checked=s.Controller};
             update=new CheckBox{Text="Automatically check for approved interface updates",AutoSize=true,Location=new Point(24,376),Checked=s.AutoUpdate};
-            Controls.Add(startup);Controls.Add(controller);Controls.Add(update);
-            var check=new Button{Text="Check for updates",Location=new Point(24,415),Size=new Size(182,34),Enabled=!checking};check.Click+=delegate{Save(1);};Controls.Add(check);
-            var back=new Button{Text="Restore previous version",Location=new Point(220,415),Size=new Size(201,34),Enabled=rollback&&!checking};back.Click+=delegate{if(MessageBox.Show(this,"Restore the previous interface and skip the current update?","Restore previous version",MessageBoxButtons.YesNo)==DialogResult.Yes)Save(2);};Controls.Add(back);
-            var cancel=new Button{Text="Cancel",Location=new Point(464,463),Size=new Size(105,34),DialogResult=DialogResult.Cancel};Controls.Add(cancel);
-            var save=new Button{Text="Save",Location=new Point(582,463),Size=new Size(105,34)};save.Click+=delegate{Save(0);};Controls.Add(save);AcceptButton=save;CancelButton=cancel;
+            Controls.Add(startup);Controls.Add(controller);Controls.Add(update);nav.Add(startup);nav.Add(controller);nav.Add(update);
+            var check=new Button{Text="Check for updates",Location=new Point(24,415),Size=new Size(182,34),Enabled=!checking};check.Click+=delegate{Save(1);};Controls.Add(check);nav.Add(check);
+            var back=new Button{Text="Restore previous version",Location=new Point(220,415),Size=new Size(201,34),Enabled=rollback&&!checking};back.Click+=delegate{if(MessageBox.Show(this,"Restore the previous interface and skip the current update?","Restore previous version",MessageBoxButtons.YesNo)==DialogResult.Yes)Save(2);};Controls.Add(back);nav.Add(back);
+            var cancel=new Button{Text="Cancel",Location=new Point(464,463),Size=new Size(105,34),DialogResult=DialogResult.Cancel};Controls.Add(cancel);nav.Add(cancel);
+            var save=new Button{Text="Save",Location=new Point(582,463),Size=new Size(105,34)};save.Click+=delegate{Save(0);};Controls.Add(save);nav.Add(save);AcceptButton=save;CancelButton=cancel;
+            Controls.Add(new Label{Text="Joystick: move  •  A: select  •  B: cancel",AutoSize=true,Location=new Point(24,470),ForeColor=Color.DimGray});
+            dialogPoll.Interval=85;dialogPoll.Tick+=DialogPoll;
+            Shown+=delegate{if(settings.Controller){check.Select();dialogPad.Reset();dialogPoll.Start();}};
+            Activated+=delegate{dialogPad.Reset();};
+            FormClosed+=delegate{dialogPoll.Stop();dialogPoll.Dispose();};
         }
         TextBox AddPath(string name,string value,int y){
             Controls.Add(new Label{Text=name,AutoSize=true,Location=new Point(24,y)});
             var box=new TextBox{Text=value,Location=new Point(24,y+23),Width=546};Controls.Add(box);
             var browse=new Button{Text="Browse...",Location=new Point(584,y+21),Size=new Size(105,28)};
             browse.Click+=delegate{using(var fd=new OpenFileDialog{Title="Choose application",Filter="Windows application or shortcut (*.exe;*.lnk)|*.exe;*.lnk",CheckFileExists=true,DereferenceLinks=false}){if(File.Exists(box.Text))fd.InitialDirectory=Path.GetDirectoryName(box.Text);else fd.InitialDirectory=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);if(fd.ShowDialog(this)==DialogResult.OK)box.Text=fd.FileName;}};
-            Controls.Add(browse);return box;
+            Controls.Add(browse);nav.Add(box);nav.Add(browse);return box;
+        }
+        void DialogPoll(object sender,EventArgs e){
+            if(Form.ActiveForm!=this){dialogPad.Reset();return;}
+            int command=dialogPad.Next();if(command==0)return;
+            if(command==4){DialogResult=DialogResult.Cancel;Close();return;}
+            Control current=ActiveControl;
+            if(command==3){
+                Button button=current as Button;if(button!=null){button.PerformClick();return;}
+                CheckBox toggle=current as CheckBox;if(toggle!=null){toggle.Checked=!toggle.Checked;return;}
+                if(current==display&&display.Items.Count>0){display.SelectedIndex=(display.SelectedIndex+1)%display.Items.Count;return;}
+                return;
+            }
+            if(current==display&&(command==-1||command==1)){
+                if(display.Items.Count>0)display.SelectedIndex=(display.SelectedIndex+display.Items.Count+command)%display.Items.Count;
+                return;
+            }
+            int index=nav.IndexOf(current),delta=(command==-1||command==-2)?-1:1;
+            for(int j=0;j<nav.Count;j++){index=(index+delta+nav.Count)%nav.Count;Control next=nav[index];if(next.CanSelect){next.Select();return;}}
         }
         void Save(int action){
             string r=retro.Text.Trim().Trim('"'),l=lumo.Text.Trim().Trim('"');

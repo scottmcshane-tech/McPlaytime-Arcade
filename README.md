@@ -13,7 +13,7 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.8)
+## Upgrade the Windows app (host 1.0.9)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
@@ -31,7 +31,8 @@ The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.
 
 ## Daily use
 
-- Arrow keys, mouse, or compatible arcade controller: choose a tile. Enter, A, or the first joystick button: open it.
+- Joystick or arrow keys: left/right moves along a row; down jumps from a game tile to Settings, and up returns to the game row. From Settings, left selects Music and right selects Desktop. A or the first joystick button opens or toggles the highlighted control. B or the second button returns from the footer.
+- In Settings, move between fields using the joystick; A selects buttons or toggles checkboxes, and B cancels. Windows file-picker and confirmation dialogs may still require mouse or keyboard.
 - **Ctrl + Alt + M** returns to the launcher. The desktop shortcut, taskbar, and system tray also restore it.
 - **F2** or Settings opens the settings dialog. Esc or Desktop minimizes the launcher.
 - To avoid competing for a projector, controls, or camera, exit the game or activity normally before opening another.
@@ -54,7 +55,7 @@ Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folder
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.14/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.15/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
 1. Make a new version folder, e.g. `releases/1.0.14/index.html`. Do not overwrite published version folders.
