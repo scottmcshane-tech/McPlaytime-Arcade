@@ -127,7 +127,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.5";
+        internal const string HostVersion="1.0.6";
         internal const string BundledVersion="1.0.0";
         const string BaseUrl="https://raw.githubusercontent.com/scottmcshane-tech/McPlaytime-Arcade/main/";
         readonly string root=LocalSettings.Root,ui=LocalSettings.UiRoot;
