@@ -112,7 +112,11 @@ namespace McPlaytime {
     sealed class LocalSettings {
         internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"McPlaytimeArcade");
         internal static readonly string UiRoot=Path.Combine(Root,"ui");
-        internal string RetroBat="",LumoPlay="",Playnite="",Display="";
+        internal string RetroBat="",LumoPlay="",Playnite="",Display="",XOutput=DefaultXOutput();
+        static string DefaultXOutput(){
+            string p=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads","XOutput","XOutput.exe");
+            return File.Exists(p)?p:"";
+        }
         internal bool Controller=true,AutoUpdate=true;
         internal string Ini {get{return Path.Combine(Root,"settings.ini");}}
         internal string StartupLink {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"McPlaytime Arcade.lnk");}}
@@ -125,7 +129,7 @@ namespace McPlaytime {
                     int i=line.IndexOf('='); if(i<0)continue;
                     string k=line.Substring(0,i),v=line.Substring(i+1);
                     if(k=="retro")RetroBat=v;else if(k=="lumo")LumoPlay=v;else if(k=="playnite")Playnite=v;else if(k=="display")Display=v;
-                    else if(k=="controller")Controller=v!="0";else if(k=="autoupdate")AutoUpdate=v!="0";
+                    else if(k=="xoutput")XOutput=v;else if(k=="controller")Controller=v!="0";else if(k=="autoupdate")AutoUpdate=v!="0";
                 }
             } catch {}
             if(!File.Exists(RetroBat))RetroBat=Discover("RetroBat",new string[]{@"C:\RetroBat\RetroBat.exe",@"C:\Games\RetroBat\RetroBat.exe",@"D:\RetroBat\RetroBat.exe"});
@@ -146,7 +150,7 @@ namespace McPlaytime {
             return "";
         }
         internal void Save() {
-            File.WriteAllLines(Ini,new string[]{"retro="+RetroBat,"lumo="+LumoPlay,"playnite="+Playnite,"display="+Display,"controller="+(Controller?"1":"0"),"autoupdate="+(AutoUpdate?"1":"0")});
+            File.WriteAllLines(Ini,new string[]{"retro="+RetroBat,"lumo="+LumoPlay,"playnite="+Playnite,"xoutput="+XOutput,"display="+Display,"controller="+(Controller?"1":"0"),"autoupdate="+(AutoUpdate?"1":"0")});
         }
         internal void SetStartup(bool enable) {
             if(enable) Shortcut(StartupLink,"Open McPlaytime when Windows signs in");
@@ -179,7 +183,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.9";
+        internal const string HostVersion="1.0.10";
         internal const string BundledVersion="1.0.0";
         // Approved menu built into the native host so a confirmed Windows update
         // can activate the four-tile interface even if the CDN is unavailable.
@@ -558,7 +562,7 @@ namespace McPlaytime {
         readonly System.Windows.Forms.Timer watchdog=new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer auto=new System.Windows.Forms.Timer();
         NotifyIcon tray;
-        bool coreReady=false,pageReady=false,configuring=false,checking=false,active=false,hotkey=false;
+        bool coreReady=false,pageReady=false,configuring=false,checking=false,active=false,hotkey=false,launching=false;
         readonly PadReader pad=new PadReader();
         string status="",shownVersion="";
         readonly bool setup;
@@ -602,6 +606,8 @@ namespace McPlaytime {
             tray.Visible=false;tray.Dispose();base.OnFormClosed(e);
         }
         async Task Init(){
+            // With HidHide enabled, the menu itself needs the virtual controllers.
+            try{EnsureXOutput();}catch(Exception ex){SetStatus("Controller startup: "+ex.Message);}
             try{
                 var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(LocalSettings.Root,"webview-profile"));
                 await view.EnsureCoreWebView2Async(env);
@@ -694,34 +700,61 @@ namespace McPlaytime {
             if(coreReady&&shownVersion!=updates.Current)NavigateCurrent();
         }
         void ToDesktop(){Post("pause");WindowState=FormWindowState.Minimized;}
-        void Launch(int n){
-            if(configuring||WindowState==FormWindowState.Minimized)return;
+        bool EnsureXOutput(){
+            // Reuse the exact existing process; never terminate XOutput when switching apps.
+            bool running=false;
+            foreach(var process in Process.GetProcessesByName("XOutput")){
+                using(process){if(!process.HasExited)running=true;}
+            }
+            if(running)return true;
+            string path=settings.XOutput;
+            if(String.IsNullOrWhiteSpace(path))return false;
+            if(!File.Exists(path))throw new FileNotFoundException("XOutput was not found. Choose its executable in Settings: "+path);
+            if(!String.Equals(Path.GetFileName(path),"XOutput.exe",StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Choose XOutput.exe in Settings.");
+            using(var process=Process.Start(new ProcessStartInfo(path){
+                WorkingDirectory=Path.GetDirectoryName(path),Arguments="--minimized",UseShellExecute=true
+            })){}
+            return true;
+        }
+        static int ConnectedXboxControllers(){
+            int count=0;
+            for(uint i=0;i<4;i++){
+                Native.XState state;if(Native.XInputGetState(i,out state)==0)count++;
+            }
+            return count;
+        }
+        async void Launch(int n){
+            if(configuring||launching||WindowState==FormWindowState.Minimized)return;
             string p=n==1?settings.RetroBat:n==3?settings.Playnite:settings.LumoPlay;
             if(n!=0&&!File.Exists(p)){
                 MessageBox.Show(this,"Configure "+(n==1?"RetroBat":n==3?"Playnite":"LUMOplay")+" in Settings first.","Application not configured",MessageBoxButtons.OK,MessageBoxIcon.Information);
                 OpenSettings(false);return;
             }
+            launching=true;pad.Reset();
             try{
-                if(n==0){
-                    string xoutput=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads","XOutput","XOutput.exe");
-                    if(!File.Exists(xoutput))throw new FileNotFoundException("XOutput was not found. Expected: "+xoutput);
-                    if(Process.GetProcessesByName("XOutput").Length==0)
-                        Process.Start(new ProcessStartInfo(xoutput){WorkingDirectory=Path.GetDirectoryName(xoutput),UseShellExecute=true});
-                }else if(n==1||n==3){
-                    foreach(var process in Process.GetProcessesByName("XOutput")){
-                        using(process){
-                            if(!process.HasExited){
-                                process.CloseMainWindow();
-                                if(!process.WaitForExit(2500))
-                                    throw new InvalidOperationException("Exit XOutput from its system tray, then select the Retrocade or Modern Arcade tile again.");
-                            }
-                        }
+                if((n==0||n==1||n==3)&&EnsureXOutput()){
+                    SetStatus("Waiting for arcade controllers...");
+                    var timer=Stopwatch.StartNew();
+                    int count=ConnectedXboxControllers();
+                    while(count<4&&timer.ElapsedMilliseconds<8000){
+                        await Task.Delay(200);
+                        if(IsDisposed)return;
+                        count=ConnectedXboxControllers();
                     }
+                    if(count<4&&MessageBox.Show(this,
+                        count+" of 4 Xbox controllers detected. Open XOutput and enable automatic startup for your four controller mappings. Continue without all four controllers?",
+                        "Arcade controllers not ready",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
+                        SetStatus("Start your controller mappings in XOutput, then try again.");return;
+                    }
+                    SetStatus(count+" Xbox controllers detected.");
                 }
+                if(IsDisposed)return;
                 var psi=new ProcessStartInfo(n==0?"steam://open/bigpicture":p){UseShellExecute=true};
                 if(n!=0)psi.WorkingDirectory=Path.GetDirectoryName(p);
                 ToDesktop();Process.Start(psi);
-            }catch(Exception ex){ShowMenu();MessageBox.Show(this,"Could not launch the application.\r\n"+ex.Message,"Launch failed",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+            }catch(Exception ex){if(!IsDisposed){ShowMenu();MessageBox.Show(this,"Could not launch the application.\r\n"+ex.Message,"Launch failed",MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
+            finally{launching=false;pad.Reset();}
         }
         async Task CheckUpdate(bool manual){
             if(checking){if(manual)MessageBox.Show(this,"An update check is already running.");return;}
@@ -764,14 +797,15 @@ namespace McPlaytime {
             }finally{checking=false;}
         }
         void OpenSettings(bool unused){
-            if(configuring||IsDisposed)return;
+            if(configuring||launching||IsDisposed)return;
             configuring=true;Post("pause");pad.Reset();
-            int action=0;
+            int action=-1;
             try{
                 using(var dialog=new SettingsDialog(settings,updates.Current,updates.CanRollback,checking)){
                     if(dialog.ShowDialog(this)==DialogResult.OK){action=dialog.Action;Bounds=settings.TargetScreen().Bounds;}
                 }
             }finally{configuring=false;pad.Reset();Post("resume");}
+            if(action==0){try{EnsureXOutput();}catch(Exception ex){SetStatus("Controller startup: "+ex.Message);}}
             if(action==1){var task=CheckUpdate(true);}
             if(action==2){
                 try{if(updates.Rollback()){SetStatus("Restored version "+updates.Current);NavigateCurrent();}}
@@ -780,13 +814,13 @@ namespace McPlaytime {
             if(action!=2&&coreReady&&shownVersion!=updates.Current&&WindowState!=FormWindowState.Minimized)NavigateCurrent();
         }
         void Poll(object sender,EventArgs e){
-            if(!settings.Controller||!active||configuring||!pageReady||WindowState==FormWindowState.Minimized){pad.Reset();return;}
+            if(!settings.Controller||!active||configuring||launching||!pageReady||WindowState==FormWindowState.Minimized){pad.Reset();return;}
             int command=pad.Next();if(command!=0)Post(PadReader.Message(command));
         }
     }
     sealed class SettingsDialog:Form {
         readonly LocalSettings settings;
-        readonly TextBox retro,lumo,playnite;
+        readonly TextBox retro,lumo,playnite,xoutput;
         readonly ComboBox display;
         readonly CheckBox startup,controller,update;
         readonly Screen[] screens;
@@ -796,25 +830,26 @@ namespace McPlaytime {
         internal int Action{get;private set;}
         internal SettingsDialog(LocalSettings s,string version,bool rollback,bool checking){
             settings=s;Text="McPlaytime Arcade Settings";Icon=Program.AppIcon;Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
-            FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(720,512);
+            FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(720,578);
             Controls.Add(new Label{Text="McPlaytime Arcade",Font=new Font("Segoe UI",17,FontStyle.Bold),AutoSize=true,Location=new Point(22,14)});
             Controls.Add(new Label{Text="Windows app "+UpdateStore.HostVersion+"  •  Interface "+version+"  •  Steam Big Picture",AutoSize=true,Location=new Point(24,52)});
             retro=AddPath("RETROCADE — RetroBat executable or shortcut",s.RetroBat,79);
             lumo=AddPath("WALL PLAY — LUMOplay executable or shortcut",s.LumoPlay,145);
             playnite=AddPath("MODERN ARCADE — Playnite fullscreen executable",s.Playnite,211);
-            Controls.Add(new Label{Text="Menu display",AutoSize=true,Location=new Point(24,280)});
-            screens=Screen.AllScreens;display=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(163,277),Width=526};
+            xoutput=AddPath("XOutput — executable (starts with McPlaytime; optional)",s.XOutput,277);
+            Controls.Add(new Label{Text="Menu display",AutoSize=true,Location=new Point(24,346)});
+            screens=Screen.AllScreens;display=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(163,343),Width=526};
             display.Items.Add("Primary display (automatic)");foreach(Screen sc in screens)display.Items.Add(sc.DeviceName+"  "+sc.Bounds.Width+" × "+sc.Bounds.Height+(sc.Primary?" (primary)":""));
             display.SelectedIndex=0;for(int i=0;i<screens.Length;i++)if(screens[i].DeviceName==s.Display)display.SelectedIndex=i+1;Controls.Add(display);nav.Add(display);
-            startup=new CheckBox{Text="Start McPlaytime when Windows signs in",AutoSize=true,Location=new Point(24,318),Checked=s.Startup};
-            controller=new CheckBox{Text="Enable arcade controller navigation",AutoSize=true,Location=new Point(24,347),Checked=s.Controller};
-            update=new CheckBox{Text="Automatically check for approved interface updates",AutoSize=true,Location=new Point(24,376),Checked=s.AutoUpdate};
+            startup=new CheckBox{Text="Start McPlaytime when Windows signs in",AutoSize=true,Location=new Point(24,384),Checked=s.Startup};
+            controller=new CheckBox{Text="Enable arcade controller navigation",AutoSize=true,Location=new Point(24,413),Checked=s.Controller};
+            update=new CheckBox{Text="Automatically check for approved interface updates",AutoSize=true,Location=new Point(24,442),Checked=s.AutoUpdate};
             Controls.Add(startup);Controls.Add(controller);Controls.Add(update);nav.Add(startup);nav.Add(controller);nav.Add(update);
-            var check=new Button{Text="Check for updates",Location=new Point(24,415),Size=new Size(182,34),Enabled=!checking};check.Click+=delegate{Save(1);};Controls.Add(check);nav.Add(check);
-            var back=new Button{Text="Restore previous version",Location=new Point(220,415),Size=new Size(201,34),Enabled=rollback&&!checking};back.Click+=delegate{if(MessageBox.Show(this,"Restore the previous interface and skip the current update?","Restore previous version",MessageBoxButtons.YesNo)==DialogResult.Yes)Save(2);};Controls.Add(back);nav.Add(back);
-            var cancel=new Button{Text="Cancel",Location=new Point(464,463),Size=new Size(105,34),DialogResult=DialogResult.Cancel};Controls.Add(cancel);nav.Add(cancel);
-            var save=new Button{Text="Save",Location=new Point(582,463),Size=new Size(105,34)};save.Click+=delegate{Save(0);};Controls.Add(save);nav.Add(save);AcceptButton=save;CancelButton=cancel;
-            Controls.Add(new Label{Text="Joystick: move  •  A: select  •  B: cancel",AutoSize=true,Location=new Point(24,470),ForeColor=Color.DimGray});
+            var check=new Button{Text="Check for updates",Location=new Point(24,481),Size=new Size(182,34),Enabled=!checking};check.Click+=delegate{Save(1);};Controls.Add(check);nav.Add(check);
+            var back=new Button{Text="Restore previous version",Location=new Point(220,481),Size=new Size(201,34),Enabled=rollback&&!checking};back.Click+=delegate{if(MessageBox.Show(this,"Restore the previous interface and skip the current update?","Restore previous version",MessageBoxButtons.YesNo)==DialogResult.Yes)Save(2);};Controls.Add(back);nav.Add(back);
+            var cancel=new Button{Text="Cancel",Location=new Point(464,529),Size=new Size(105,34),DialogResult=DialogResult.Cancel};Controls.Add(cancel);nav.Add(cancel);
+            var save=new Button{Text="Save",Location=new Point(582,529),Size=new Size(105,34)};save.Click+=delegate{Save(0);};Controls.Add(save);nav.Add(save);AcceptButton=save;CancelButton=cancel;
+            Controls.Add(new Label{Text="Joystick: move  •  A: select  •  B: cancel",AutoSize=true,Location=new Point(24,536),ForeColor=Color.DimGray});
             dialogPoll.Interval=85;dialogPoll.Tick+=DialogPoll;
             Shown+=delegate{if(settings.Controller){check.Select();dialogPad.Reset();dialogPoll.Start();}};
             Activated+=delegate{dialogPad.Reset();};
@@ -850,8 +885,12 @@ namespace McPlaytime {
             foreach(string p in new string[]{r,l,playnite.Text.Trim().Trim('"')})if(p!=""&&(!File.Exists(p)||!(p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||p.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase)))){
                 MessageBox.Show(this,"Choose an existing application or shortcut, or leave it blank until installed.","Check application path");return;
             }
+            string x=xoutput.Text.Trim().Trim('"');
+            if(x!=""&&(!File.Exists(x)||!String.Equals(Path.GetFileName(x),"XOutput.exe",StringComparison.OrdinalIgnoreCase))){
+                MessageBox.Show(this,"Choose the existing XOutput.exe, or leave it blank to disable automatic startup.","Check XOutput path");return;
+            }
             try{
-                settings.SetStartup(startup.Checked);settings.RetroBat=r;settings.LumoPlay=l;settings.Playnite=playnite.Text.Trim().Trim('"');
+                settings.XOutput=x;settings.SetStartup(startup.Checked);settings.RetroBat=r;settings.LumoPlay=l;settings.Playnite=playnite.Text.Trim().Trim('"');
                 settings.Display=display.SelectedIndex>0?screens[display.SelectedIndex-1].DeviceName:"";
                 settings.Controller=controller.Checked;settings.AutoUpdate=update.Checked;settings.Save();
                 Action=action;DialogResult=DialogResult.OK;Close();

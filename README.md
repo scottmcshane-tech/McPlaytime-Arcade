@@ -13,7 +13,7 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.9)
+## Upgrade the Windows app (host 1.0.10)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
@@ -37,7 +37,7 @@ The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.
 - **F2** or Settings opens the settings dialog. Esc or Desktop minimizes the launcher.
 - To avoid competing for a projector, controls, or camera, exit the game or activity normally before opening another.
 - **MODERN ARCADE** defaults to `C:\Playnite\Playnite.FullscreenApp.exe`; choose the correct fullscreen executable in Settings if it is installed elsewhere.
-- Steam starts XOutput from `%USERPROFILE%\Downloads\XOutput\XOutput.exe`; Retrocade and Modern Arcade request that it close before opening. If XOutput stays in the system tray, exit it manually and try again.
+- XOutput starts with McPlaytime and is reused before Steam, Retrocade (RetroBat), and Modern Arcade (Playnite). It stays running across app switches and launcher exit; Wall Play does not require it. The default path is `%USERPROFILE%\Downloads\XOutput\XOutput.exe` if present; use Settings → XOutput to choose a different existing executable or clear the field to disable automatic startup. Enable automatic startup for all four mappings in XOutput itself, and keep XOutput allowed in HidHide. The launcher waits up to eight seconds for four XInput controllers and warns if fewer connect, with the option to proceed. It does not change HidHide, XOutput mappings or emulator settings.
 - Controller support depends on the USB encoder's Windows mapping; disable controller polling if a device causes unwanted selections.
 - Disable Steam and LUMOplay's own automatic startup if they compete with the launcher. Windows sign-in is required; the installer does not change sign-in settings.
 
