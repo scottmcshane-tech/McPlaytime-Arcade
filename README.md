@@ -13,7 +13,7 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.7)
+## Upgrade the Windows app (host 1.0.8)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
@@ -21,7 +21,7 @@ The app, desktop shortcut, taskbar, and system tray use a custom neon miniature 
 
 [Preview the upgraded neon marquee (previous three-tile menu)](previews/McPlaytime-1.0.10.jpg)
 
-Menu 1.0.12 includes a fourth **MODERN ARCADE** tile, which opens Playnite fullscreen. The other three tiles are unchanged in function. It requires Windows host 1.0.6 or later. Host 1.0.7 also includes the approved four-tile interface and activates it locally during startup, without a separate menu download.
+Menu 1.0.13 renames the classic RetroBat tile **RETROCADE** and refreshes the **MODERN ARCADE** artwork with a contemporary immersive arcade pod. Modern Arcade opens Playnite fullscreen; all launch mappings are unchanged. It requires Windows host 1.0.6 or later. Host 1.0.8 also includes the approved four-tile interface and activates it locally during startup, without a separate menu download.
 
 The menu includes a continuous white Sinden tracking rectangle (2% of the viewport height), a black outer margin (3%), and a black separation band (1%). The border uses the launcher display only and does not intercept pointer input. Run and calibrate the Sinden software separately. RetroBat, Steam and LUMOplay have their own display and lightgun configurations; the launcher's border does not overlay those applications.
 
@@ -36,7 +36,7 @@ The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.
 - **F2** or Settings opens the settings dialog. Esc or Desktop minimizes the launcher.
 - To avoid competing for a projector, controls, or camera, exit the game or activity normally before opening another.
 - **MODERN ARCADE** defaults to `C:\Playnite\Playnite.FullscreenApp.exe`; choose the correct fullscreen executable in Settings if it is installed elsewhere.
-- Steam starts XOutput from `%USERPROFILE%\Downloads\XOutput\XOutput.exe`; Arcade and Modern Arcade request that it close before opening. If XOutput stays in the system tray, exit it manually and try again.
+- Steam starts XOutput from `%USERPROFILE%\Downloads\XOutput\XOutput.exe`; Retrocade and Modern Arcade request that it close before opening. If XOutput stays in the system tray, exit it manually and try again.
 - Controller support depends on the USB encoder's Windows mapping; disable controller polling if a device causes unwanted selections.
 - Disable Steam and LUMOplay's own automatic startup if they compete with the launcher. Windows sign-in is required; the installer does not change sign-in settings.
 
@@ -52,12 +52,12 @@ Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folder
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.12/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.13/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
-1. Make a new version folder, e.g. `releases/1.0.13/index.html`. Do not overwrite published version folders.
+1. Make a new version folder, e.g. `releases/1.0.14/index.html`. Do not overwrite published version folders.
 2. Test the HTML in a browser and, when possible, on Windows.
-3. Generate the manifest: `python tests/make-release.py 1.0.13 1.0.6` (or compute SHA-256 manually).
+3. Generate the manifest: `python tests/make-release.py 1.0.14 1.0.6` (or compute SHA-256 manually).
 4. Commit the new folder and `release.json` together. The next update check receives that version.
 5. Keep the initial bundled interface and prior releases available for recovery.
 
