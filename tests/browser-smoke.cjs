@@ -71,6 +71,29 @@ const assert = require("assert");
  await hosted.getByRole("button",{name:"Desktop"}).click();assert((await hosted.evaluate(()=>window.__out)).includes("desktop"));
  await hosted.evaluate(()=>window.__receive({data:"status:McPlaytime 1.0.0"}));
  assert(await hosted.getByText("McPlaytime 1.0.0",{exact:true}).isVisible());
+ if(await hosted.locator("#backgroundMusic").count()){
+   const music=hosted.locator("#backgroundMusic"),toggle=hosted.getByRole("button",{name:"Background music"});
+   await hosted.evaluate(()=>window.__receive({data:"resume"}));
+   await hosted.waitForFunction(()=>!document.getElementById("backgroundMusic").paused || document.getElementById("musicBtn").textContent.includes("Play music"));
+   if(await music.evaluate(a=>a.paused))await toggle.click();
+   await hosted.waitForFunction(()=>{const a=document.getElementById("backgroundMusic");return !a.paused&&a.readyState>=1});
+   assert(Math.abs((await music.evaluate(a=>a.duration))-132.4)<1);
+   const first=await music.evaluate(a=>a.src);
+   assert.equal(await music.evaluate(a=>a.volume),.35);
+   await music.evaluate(a=>a.dispatchEvent(new Event("ended")));
+   await hosted.waitForFunction(()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-54.4)<1});
+   const second=await music.evaluate(a=>a.src);assert.notEqual(second,first);
+   await music.evaluate(a=>a.dispatchEvent(new Event("ended")));
+   await hosted.waitForFunction(()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-132.4)<1});
+   assert.equal(await music.evaluate(a=>a.src),first);
+   await hosted.evaluate(()=>window.__receive({data:"pause"}));
+   assert(await music.evaluate(a=>a.paused));
+   await hosted.evaluate(()=>window.__receive({data:"resume"}));
+   await hosted.waitForFunction(()=>!document.getElementById("backgroundMusic").paused);
+   await toggle.click();assert(await music.evaluate(a=>a.paused));assert.equal(await toggle.getAttribute("aria-pressed"),"false");
+   await toggle.click();await hosted.waitForFunction(()=>!document.getElementById("backgroundMusic").paused);
+ }
+
  assert.deepEqual(errs,[]);
  await browser.close();console.log("Browser artwork, simulated launches, keyboard navigation, animation and host messages passed.");
 })().catch(e=>{console.error(e);process.exit(1)});
