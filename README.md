@@ -47,7 +47,7 @@ Version 1.0.5 bypasses cached manifest responses by adding a unique request iden
 
 The native host and the interface are separate. At sign-in/launch (and periodically while the menu is active), the host reads the repository's trusted HTTPS `release.json` manifest and downloads **only** the versioned HTML interface. The SHA-256 checksum must match before it switches versions. It preserves the prior version and all local settings; if offline or a checksum fails, the installed version remains usable. Settings includes Check for updates and Restore previous version. A restored version is not automatically reinstalled until a newer release is published. The interface has no external network access and can call only a fixed set of launcher actions.
 
-The menu includes an offline background playlist: Arcade Background 1, followed by Coin Op Chaos, repeating in order at 35% volume. Music pauses when the launcher is minimized, another app is active, or Settings is open, and resumes on return. Use the Music button to turn it off or on; the preference is saved locally. If the runtime blocks automatic audible playback, press the Music button or interact with the menu to start it.
+The menu includes an offline background playlist: Arcade Background 1, followed by Coin Op Chaos and Press Start to Play, repeating in order at 35% volume. Music pauses when the launcher is minimized, another app is active, or Settings is open, and resumes on return. Use the Music button to turn it off or on; the preference is saved locally. If the runtime blocks automatic audible playback, press the Music button or interact with the menu to start it.
 
 **New artwork, animations, typography, layout, and other interface changes** can be released automatically. Native host updates are detected and offered through the in-app update check; installing one requires an explicit confirmation. The public repository is the update trust root: secure the GitHub account with 2FA, review approved commits, and restrict write access. Checksums verify integrity, not independence from the repository owner.
 
@@ -55,7 +55,7 @@ Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folder
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.15/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.16/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
 1. Make a new version folder, e.g. `releases/1.0.14/index.html`. Do not overwrite published version folders.
