@@ -13,7 +13,7 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.6)
+## Upgrade the Windows app (host 1.0.7)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
@@ -21,7 +21,7 @@ The app, desktop shortcut, taskbar, and system tray use a custom neon miniature 
 
 [Preview the upgraded neon marquee (previous three-tile menu)](previews/McPlaytime-1.0.10.jpg)
 
-Menu 1.0.11 adds a fourth **MODERN ARCADE** tile, which opens Playnite fullscreen. The other three tiles are unchanged in function. It requires Windows host 1.0.6.
+Menu 1.0.12 includes a fourth **MODERN ARCADE** tile, which opens Playnite fullscreen. The other three tiles are unchanged in function. It requires Windows host 1.0.6 or later. Host 1.0.7 also includes the approved four-tile interface and activates it locally during startup, without a separate menu download.
 
 The menu includes a continuous white Sinden tracking rectangle (2% of the viewport height), a black outer margin (3%), and a black separation band (1%). The border uses the launcher display only and does not intercept pointer input. Run and calibrate the Sinden software separately. RetroBat, Steam and LUMOplay have their own display and lightgun configurations; the launcher's border does not overlay those applications.
 
@@ -52,12 +52,12 @@ Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folder
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.11/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.12/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
-1. Make a new version folder, e.g. `releases/1.0.12/index.html`. Do not overwrite published version folders.
+1. Make a new version folder, e.g. `releases/1.0.13/index.html`. Do not overwrite published version folders.
 2. Test the HTML in a browser and, when possible, on Windows.
-3. Generate the manifest: `python tests/make-release.py 1.0.12 1.0.6` (or compute SHA-256 manually).
+3. Generate the manifest: `python tests/make-release.py 1.0.13 1.0.6` (or compute SHA-256 manually).
 4. Commit the new folder and `release.json` together. The next update check receives that version.
 5. Keep the initial bundled interface and prior releases available for recovery.
 
