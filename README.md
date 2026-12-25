@@ -1,25 +1,27 @@
 # McPlaytime Arcade
 
-Full-screen Windows launcher for Steam Big Picture, RetroBat, and LUMOplay, with animated artwork, retro pixel typography, an animated hyperspace starfield, and a neon marquee.
+Full-screen Windows launcher for Steam Big Picture, RetroBat, LUMOplay, and Playnite fullscreen, with animated artwork, retro pixel typography, an animated hyperspace starfield, and a neon marquee.
 
 ## Install on your x64 Windows arcade PC
 
 1. Download [the project ZIP](https://github.com/scottmcshane-tech/McPlaytime-Arcade/archive/refs/heads/main.zip).
 2. **Extract all files** to a folder, then double-click `Install.cmd`. It builds the local Windows app using the .NET Framework compiler included with Windows and downloads Microsoft's pinned WebView2 SDK. No administrator privileges are required.
-3. Choose the installed RetroBat and LUMOplay executable or shortcut, select your projector under Menu display, and save. Steam opens through its registered Big Picture protocol.
+3. Choose the installed RetroBat, LUMOplay, and Playnite executable or shortcut, select your projector under Menu display, and save. Steam opens through its registered Big Picture protocol.
 4. Leave automatic startup and interface updates checked if desired.
 
 Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Runtime. Windows 11 normally includes the runtime; if missing, [download the Evergreen Runtime from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/#download-section).
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.5)
+## Upgrade the Windows app (host 1.0.6)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
 The app, desktop shortcut, taskbar, and system tray use a custom neon miniature arcade cabinet icon. To upgrade, download and extract the current project ZIP, then run `Install.cmd` again. The installer detects the existing app, builds the replacement, asks only the installed McPlaytime process to close normally, and swaps its application folder. No separate uninstall is needed. Existing settings, startup preference, game paths, interface history and WebView2 profile are preserved; Steam, RetroBat, and LUMOplay are not closed or modified. If a dialog or an unresponsive launcher prevents a normal close, exit McPlaytime from its tray and retry. Unexpected files in the old application folder are kept in a recovery folder, and a failed swap attempts to restore the previous application. Install 1.0.3 once to enable future in-app Windows updates. After that, select **Settings → Check for updates** and confirm a newer Windows version if offered. The app downloads an exact commit's fixed installer files from GitHub, checks each SHA-256 digest, and runs the verified installer locally with your existing Windows permissions. No manual ZIP download is needed for future versions. Native installation is never unattended; the source-based installer is unsigned and the repository remains the trust root. Interface updates continue automatically.
 
-[Preview the latest menu](previews/McPlaytime-1.0.9.jpg)
+[Preview the upgraded neon marquee (previous three-tile menu)](previews/McPlaytime-1.0.10.jpg)
+
+Menu 1.0.11 adds a fourth **MODERN ARCADE** tile, which opens Playnite fullscreen. The other three tiles are unchanged in function. It requires Windows host 1.0.6.
 
 The menu includes a continuous white Sinden tracking rectangle (2% of the viewport height), a black outer margin (3%), and a black separation band (1%). The border uses the launcher display only and does not intercept pointer input. Run and calibrate the Sinden software separately. RetroBat, Steam and LUMOplay have their own display and lightgun configurations; the launcher's border does not overlay those applications.
 
@@ -33,6 +35,8 @@ The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.
 - **Ctrl + Alt + M** returns to the launcher. The desktop shortcut, taskbar, and system tray also restore it.
 - **F2** or Settings opens the settings dialog. Esc or Desktop minimizes the launcher.
 - To avoid competing for a projector, controls, or camera, exit the game or activity normally before opening another.
+- **MODERN ARCADE** defaults to `C:\Playnite\Playnite.FullscreenApp.exe`; choose the correct fullscreen executable in Settings if it is installed elsewhere.
+- Steam starts XOutput from `%USERPROFILE%\Downloads\XOutput\XOutput.exe`; Arcade and Modern Arcade request that it close before opening. If XOutput stays in the system tray, exit it manually and try again.
 - Controller support depends on the USB encoder's Windows mapping; disable controller polling if a device causes unwanted selections.
 - Disable Steam and LUMOplay's own automatic startup if they compete with the launcher. Windows sign-in is required; the installer does not change sign-in settings.
 
@@ -48,12 +52,12 @@ Local storage: `%LOCALAPPDATA%\McPlaytimeArcade` (application, UI version folder
 
 ## Development and release workflow
 
-The current published interface is `releases/1.0.9/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
+The current published interface is `releases/1.0.11/index.html`. Open the HTML in a browser for a simulated preview; no real programs will launch in browser mode.
 
 To publish an approved interface:
-1. Make a new version folder, e.g. `releases/1.0.10/index.html`. Do not overwrite published version folders.
+1. Make a new version folder, e.g. `releases/1.0.12/index.html`. Do not overwrite published version folders.
 2. Test the HTML in a browser and, when possible, on Windows.
-3. Generate the manifest: `python tests/make-release.py 1.0.10` (or compute SHA-256 manually).
+3. Generate the manifest: `python tests/make-release.py 1.0.12 1.0.6` (or compute SHA-256 manually).
 4. Commit the new folder and `release.json` together. The next update check receives that version.
 5. Keep the initial bundled interface and prior releases available for recovery.
 

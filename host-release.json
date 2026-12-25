@@ -1,9 +1,9 @@
 {
-  "version": "1.0.5",
-  "commit": "fd109f84c160e873f7d256084f2116c477040168",
+  "version": "1.0.6",
+  "commit": "0f6a0893e942e9946e9ff83bebf5308ed7f6e4e7",
   "files": {
     "Install.cmd": "263e3c82471e92949ba3def78e00b4af6bf5b238c05076c3725e4eb89bb2f449",
-    "launcher/Launcher.cs": "fba1d5220375d2940c74f5e65fe07de9b8f4c98596ce37fb3799edec9cf5b407",
+    "launcher/Launcher.cs": "78c972ec7359699e4387b61dd886ce252f1dcfca2fa7b204dbc59d290bc736cd",
     "launcher/HostUpdates.cs": "cda52656a70834839182b0f82e177fce451dc248a1d3eb28b24c4bb77a91965e",
     "launcher/Upgrade.cs": "2de89b0e2a1369feb72ed40e757f3a91c44c7a9fabad629911ca96952d44bc25",
     "launcher/Launcher.manifest": "82af6074e2815eb2a9e7501d95b8af551ac09ae3e50211e3ae6d6db9ed1cdfe1",
