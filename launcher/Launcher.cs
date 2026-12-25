@@ -367,6 +367,22 @@ namespace McPlaytime {
                 OpenSettings(false);return;
             }
             try{
+                if(n==0){
+                    string xoutput=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads","XOutput","XOutput.exe");
+                    if(!File.Exists(xoutput))throw new FileNotFoundException("XOutput was not found. Expected: "+xoutput);
+                    if(Process.GetProcessesByName("XOutput").Length==0)
+                        Process.Start(new ProcessStartInfo(xoutput){WorkingDirectory=Path.GetDirectoryName(xoutput),UseShellExecute=true});
+                }else if(n==1){
+                    foreach(var process in Process.GetProcessesByName("XOutput")){
+                        using(process){
+                            if(!process.HasExited){
+                                process.CloseMainWindow();
+                                if(!process.WaitForExit(2500))
+                                    throw new InvalidOperationException("Exit XOutput from its system tray, then select ARCADE again.");
+                            }
+                        }
+                    }
+                }
                 var psi=new ProcessStartInfo(n==0?"steam://open/bigpicture":p){UseShellExecute=true};
                 if(n!=0)psi.WorkingDirectory=Path.GetDirectoryName(p);
                 ToDesktop();Process.Start(psi);
