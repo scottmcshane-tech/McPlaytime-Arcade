@@ -13,7 +13,7 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.10)
+## Upgrade the Windows app (host 1.0.11)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
@@ -31,15 +31,25 @@ The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.
 
 ## Daily use
 
-- Joystick or arrow keys: left/right moves along a row; down jumps from a game tile to Settings, and up returns to the game row. From Settings, left selects Music and right selects Desktop. A or the first joystick button opens or toggles the highlighted control. B or the second button returns from the footer.
+- Joystick or arrow keys: left/right moves along a row; down jumps from a game tile to Settings, and up returns to the game row. From Settings, left selects Music and right cycles through Desktop and Controller setup. A or the first joystick button opens or toggles the highlighted control. B or the second button returns from the footer.
 - In Settings, move between fields using the joystick; A selects buttons or toggles checkboxes, and B cancels. Windows file-picker and confirmation dialogs may still require mouse or keyboard.
 - **Ctrl + Alt + M** returns to the launcher. The desktop shortcut, taskbar, and system tray also restore it.
 - **F2** or Settings opens the settings dialog. Esc or Desktop minimizes the launcher.
 - To avoid competing for a projector, controls, or camera, exit the game or activity normally before opening another.
 - **MODERN ARCADE** defaults to `C:\Playnite\Playnite.FullscreenApp.exe`; choose the correct fullscreen executable in Settings if it is installed elsewhere.
-- XOutput starts with McPlaytime and is reused before Steam, Retrocade (RetroBat), and Modern Arcade (Playnite). It stays running across app switches and launcher exit; Wall Play does not require it. The default path is `%USERPROFILE%\Downloads\XOutput\XOutput.exe` if present; use Settings → XOutput to choose a different existing executable or clear the field to disable automatic startup. Enable automatic startup for all four mappings in XOutput itself, and keep XOutput allowed in HidHide. The launcher waits up to eight seconds for four XInput controllers and warns if fewer connect, with the option to proceed. It does not change HidHide, XOutput mappings or emulator settings.
+- XOutput starts with McPlaytime and is reused before Steam, Retrocade (RetroBat), and Modern Arcade (Playnite). It stays running across app switches and launcher exit; Wall Play does not require it. The default path is `%USERPROFILE%\Downloads\XOutput\XOutput.exe` if present; use Settings → XOutput to choose a different existing executable or clear the field to disable automatic startup. Enable automatic startup for all four mappings in XOutput itself, and keep XOutput allowed in HidHide. The launcher now requires four separate XInput coin presses before showing the main menu. It does not change HidHide or XOutput mappings.
 - Controller support depends on the USB encoder's Windows mapping; disable controller polling if a device causes unwanted selections.
 - Disable Steam and LUMOplay's own automatic startup if they compete with the launcher. Windows sign-in is required; the installer does not change sign-in settings.
+
+## Four-player coin-in calibration (Windows host 1.0.11)
+
+At every McPlaytime startup, the black coin-in screen asks for **Blue → Red → Green → Yellow**, in that order. Each accepted coin drops into the corresponding illuminated slot and displays READY PLAYER 1–4. Every station must be a different XInput controller. A held coin, simultaneous presses, and repeated presses from the same station cannot fill additional slots. After the fourth coin is released, the menu opens. Use **Controller setup** in the main menu or system tray to repeat the process; a detected controller disconnect also requires recalibration when returning to the launcher.
+
+In XOutput, the cabinet's physical coin button on each station must be mapped to the virtual Xbox **Back / Select** button (not Start). Keep all four virtual controllers started. Close other physical or virtual Xbox pads so the four XInput slots belong to the four cabinet stations. If the screen cannot detect all four, press F2 for Settings (check the XOutput executable and controller mappings), or Esc for the Windows desktop; neither bypasses the coin gate.
+
+The current session's confirmed color order is saved to local `%LOCALAPPDATA%\McPlaytimeArcade\controller-order.json` (XInput slots are zero-based). Steam's join order is unchanged. For Retrocade, McPlaytime attempts to apply only the four player-index settings in the existing `emulators\retroarch\retroarch.cfg`, when the configured executable points to the RetroBat folder, the driver is explicitly XInput, all four current indices are unique and valid, and RetroArch is not running. A uniquely named backup is saved before an atomic replacement; no buttons, remaps, mice, guns, or hotkeys are changed. RetroBat's controller autoconfiguration must remain off for this order to take effect, and game/core overrides can supersede the base configuration. If these checks fail, no emulator config is edited. Check the status message for the result. The order is also saved as a standalone MAME controller configuration (`mcplaytime-mame-ctrlr.cfg`, for use with MAME's XInput provider and `-ctrlr`) and RetroArch index fragment (`retrocade-player-order.cfg`) in the same local folder. Standalone MAME and TeknoParrot profiles are **not automatically modified** until their input providers and configuration paths are verified on the arcade PC. See the [MAME stable controller IDs documentation](https://docs.mamedev.org/advanced/devicemap.html) and [RetroBat controller configuration](https://wiki.retrobat.org/controllers/controller-configuration).
+
+The coin screen determines the station identity you enter; it cannot independently know the physical colour of four identical devices. Press the prompted station, not another station's coin button. If the order was entered incorrectly, repeat Controller setup.
 
 ## Automatic updates
 
@@ -69,3 +79,4 @@ The native host is in `launcher/Launcher.cs`. Any host contract change should ra
 ## Remove
 
 Disable startup in Settings, exit McPlaytime from the tray, remove its desktop shortcut, and delete `%LOCALAPPDATA%\McPlaytimeArcade`. This does not delete game libraries.
+
