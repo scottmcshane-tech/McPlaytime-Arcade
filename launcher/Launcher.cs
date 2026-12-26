@@ -183,7 +183,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.10";
+        internal const string HostVersion="1.0.11";
         internal const string BundledVersion="1.0.0";
         // Approved menu built into the native host so a confirmed Windows update
         // can activate the four-tile interface even if the CDN is unavailable.
@@ -554,6 +554,225 @@ namespace McPlaytime {
             }
         }
     }
+    // Physical station identity is established by one real Xbox BACK (coin) press.
+    // XInput slots are runtime identities; do not guess the cabinet colour from names.
+    internal sealed class CoinCalibration {
+        internal readonly int[] Slots={-1,-1,-1,-1};
+        internal int Count {get;private set;}
+        internal int Connected {get;private set;}
+        internal string Hint {get;private set;}
+        internal long DropAt {get;private set;}
+        internal bool Complete {get;private set;}
+        bool armed;
+        const int All=15;
+        internal const int DropDuration=680, FinishDuration=900;
+        internal CoinCalibration(){Reset();}
+        internal void Reset(){
+            for(int i=0;i<4;i++)Slots[i]=-1;
+            Count=0;Connected=0;Hint="Waiting for four Xbox controllers...";
+            DropAt=-1;Complete=false;armed=false;
+        }
+        internal void Disarm(){armed=false;}
+        internal void Update(int connected,int coins,long now){
+            Connected=connected&All;
+            if(Connected!=All){
+                if(Count!=0||Complete){Reset();Connected=connected&All;}
+                armed=false;Hint="Waiting for all four Xbox controllers. Check XOutput.";
+                return;
+            }
+            if(Complete)return;
+            if(DropAt>=0&&now-DropAt<DropDuration){armed=false;return;}
+            if(Count==4){
+                // Do not reveal the menu while the last coin is still being held.
+                if(coins==0&&now-DropAt>=DropDuration+FinishDuration)Complete=true;
+                Hint=coins==0?"All four players are ready.":"Release the final coin button.";
+                return;
+            }
+            if(coins==0){
+                if(!armed){Hint="Press and release the "+CoinScreen.Names[Count].ToLowerInvariant()+" coin button.";}
+                armed=true;return;
+            }
+            if(!armed){if(Hint.StartsWith("Waiting"))Hint="Release all coin buttons, then press the requested coin.";return;}
+            armed=false;
+            coins&=All;
+            if((coins&(coins-1))!=0){Hint="One coin at a time, please. Release all coin buttons.";return;}
+            int slot=0;while(slot<4&&(coins&(1<<slot))==0)slot++;
+            if(slot==4)return;
+            for(int i=0;i<Count;i++)if(Slots[i]==slot){
+                Hint="That station is already ready. Use the "+CoinScreen.Names[Count].ToLowerInvariant()+" coin button.";return;
+            }
+            Slots[Count++]=slot;
+            DropAt=now;
+            Hint=Count==4?"All four players are ready.":"Coin accepted!";
+        }
+    }
+
+    // A native, double-buffered screen covers the entire menu even when the HTML
+    // is updating or unavailable. It cannot be completed by a mouse or keyboard.
+    internal sealed class CoinScreen:Panel {
+        internal static readonly string[] Names={"BLUE","RED","GREEN","YELLOW"};
+        static readonly Color[] Colours={Color.FromArgb(53,155,255),Color.FromArgb(255,72,97),Color.FromArgb(66,231,142),Color.FromArgb(255,207,72)};
+        readonly CoinCalibration state;
+        readonly Stopwatch clock;
+        internal CoinScreen(CoinCalibration s,Stopwatch t){
+            state=s;clock=t;Dock=DockStyle.Fill;BackColor=Color.Black;DoubleBuffered=true;
+            SetStyle(ControlStyles.ResizeRedraw|ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint,true);
+            AccessibleName="Insert a coin at each of the four arcade stations";
+        }
+        static Color Alpha(Color c,int a){return Color.FromArgb(a,c);}
+        static void TextAt(Graphics g,string text,float x,float y,float w,float h,float size,Color colour,bool bold){
+            using(var font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var brush=new SolidBrush(colour))
+            using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter}){
+                g.DrawString(text,font,brush,new RectangleF(x,y,w,h),format);
+            }
+        }
+        static void Fill(Graphics g,Color c,float x,float y,float w,float h){using(var b=new SolidBrush(c))g.FillRectangle(b,x,y,w,h);}
+        static void Line(Graphics g,Color c,float width,float x,float y,float w,float h){using(var p=new Pen(c,width))g.DrawRectangle(p,x,y,w,h);}
+        static void Coin(Graphics g,float x,float y,float size,float squeeze){
+            float w=size*Math.Max(.18f,squeeze);
+            using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(x-w/2,y-size/2,w,size),Color.FromArgb(255,241,158),Color.FromArgb(170,96,16),45f))
+                g.FillEllipse(b,x-w/2,y-size/2,w,size);
+            using(var p=new Pen(Color.FromArgb(255,215,95),3))g.DrawEllipse(p,x-w/2,y-size/2,w,size);
+            if(w>size*.55f){using(var p=new Pen(Color.FromArgb(117,63,12),2))g.DrawEllipse(p,x-w*.36f,y-size*.36f,w*.72f,size*.72f);
+                TextAt(g,"1",x-w/2,y-size/2,w,size,size*.52f,Color.FromArgb(113,61,15),true);}
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            base.OnPaint(e);Graphics g=e.Graphics;
+            g.Clear(Color.Black);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            float scale=Math.Min(ClientSize.Width/1600f,ClientSize.Height/900f);
+            if(scale<=0)return;
+            g.TranslateTransform((ClientSize.Width-1600*scale)/2,(ClientSize.Height-900*scale)/2);
+            g.ScaleTransform(scale,scale);
+            long elapsed=clock.ElapsedMilliseconds-state.DropAt;
+            bool dropping=state.DropAt>=0&&elapsed>=0&&elapsed<CoinCalibration.DropDuration;
+            bool allReady=state.Count==4&&!dropping;
+            int connected=0;for(int i=0;i<4;i++)if((state.Connected&(1<<i))!=0)connected++;
+            TextAt(g,"McPLAYTIME ARCADE",0,55,1600,65,32,Color.FromArgb(116,140,168),true);
+            TextAt(g,allReady?"LET'S PLAY!":"INSERT COIN",0,119,1600,112,82,Color.White,true);
+            string prompt=allReady?"All four players ready":dropping?"Coin accepted":state.Connected!=15?"Connect all four controllers":("Press the "+Names[state.Count].ToLowerInvariant()+" coin button");
+            TextAt(g,prompt,0,229,1600,48,31,allReady?ColourReady:Color.FromArgb(185,201,224),false);
+            for(int i=0;i<4;i++){
+                float x=89+i*367,y=304,w=321,h=400,cx=x+w/2;
+                Color c=Colours[i];
+                bool animated=dropping&&i==state.Count-1;
+                bool ready=i<state.Count&&!animated;
+                bool current=i==state.Count&&!dropping;
+                bool lit=current||animated||ready;
+                Color accent=lit?c:Alpha(c,100);
+                if(lit)for(int a=18;a>=3;a-=3)Line(g,Alpha(c,11),a,x,y,w,h);
+                Fill(g,Color.FromArgb(13,19,29),x,y,w,h);
+                Line(g,accent,lit?3:1.5f,x,y,w,h);
+                Fill(g,accent,x+1,y+1,w-2,5);
+                TextAt(g,Names[i],x,y+22,w,42,29,accent,true);
+                TextAt(g,"PLAYER "+(i+1),x,y+66,w,36,25,Color.FromArgb(198,209,224),true);
+                // Brushed-metal coin door and dark beveled slot.
+                float sx=cx-84,sy=y+155;
+                using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(sx,sy,168,94),Color.FromArgb(98,108,123),Color.FromArgb(26,31,42),90f))g.FillRectangle(b,sx,sy,168,94);
+                Line(g,Color.FromArgb(134,142,151),1.6f,sx,sy,168,94);
+                Fill(g,Color.FromArgb(5,8,14),sx+29,sy+30,110,28);
+                Line(g,lit?c:Color.FromArgb(51,60,78),2,sx+29,sy+30,110,28);
+                Fill(g,Color.FromArgb(4,6,9),sx+35,sy+37,98,14);
+                // Screw heads and a small indicator underneath the slot.
+                using(var b=new SolidBrush(Color.FromArgb(28,34,43))) {
+                    g.FillEllipse(b,sx+9,sy+10,8,8);g.FillEllipse(b,sx+151,sy+10,8,8);
+                    g.FillEllipse(b,sx+9,sy+76,8,8);g.FillEllipse(b,sx+151,sy+76,8,8);
+                }
+                if(animated){
+                    float t=Math.Min(1,elapsed/(float)CoinCalibration.DropDuration);
+                    if(t<.79f){
+                        float p=t/.79f;
+                        Coin(g,cx,sy-42+86*p*p,56*(1-.34f*p),Math.Abs((float)Math.Cos(t*Math.PI*3)));
+                    }else{
+                        using(var b=new SolidBrush(Alpha(c,(int)(150*(1-t)/.21f))))g.FillEllipse(b,cx-64,sy+15,128,60);
+                    }
+                }else if(current&&state.Connected==15){
+                    float pulse=(float)(.65+.35*Math.Sin(clock.ElapsedMilliseconds/220.0));
+                    Coin(g,cx,sy-36,48,pulse);
+                }
+                string label=ready?"READY PLAYER "+(i+1):animated?"COIN ACCEPTED":current?"INSERT COIN":"WAITING";
+                TextAt(g,label,x+8,y+267,w-16,55,ready?25:23,lit?c:Color.FromArgb(108,123,142),true);
+                if(ready)TextAt(g,"✓  READY",x,y+329,w,42,24,c,true);
+                else if(current)TextAt(g,"Press coin",x,y+329,w,42,22,Color.FromArgb(190,201,215),false);
+            }
+            TextAt(g,state.Hint,60,734,1480,54,23,Color.FromArgb(206,215,229),false);
+            TextAt(g,connected+" / 4 Xbox controllers connected     •     "+(state.Count-(dropping?1:0))+" / 4 coins inserted",0,799,1600,38,21,Color.FromArgb(135,151,174),false);
+            TextAt(g,"Coin = Xbox Back / Select     ·     F2 Settings     ·     Esc Desktop",0,850,1600,30,17,Color.FromArgb(123,136,156),false);
+        }
+        static readonly Color ColourReady=Color.FromArgb(101,244,174);
+    }
+
+    internal static class ControllerOrder {
+        static readonly string[] Names={"Blue","Red","Green","Yellow"};
+        internal static void Save(int[] slots){
+            if(!Valid(slots))throw new InvalidOperationException("Four distinct controller slots are required.");
+            string root=LocalSettings.Root;
+            // The authoritative file is only committed after all four coins were accepted.
+            var json=new StringBuilder("{\r\n  \"version\": 1,\r\n  \"players\": [\r\n");
+            var retro=new StringBuilder("# McPlaytime player order; XInput joypad driver only.\r\n");
+            var mame=new StringBuilder("<?xml version=\"1.0\"?>\r\n<mameconfig version=\"10\"><system name=\"default\"><input>\r\n");
+            for(int i=0;i<4;i++){
+                json.Append("    {\"player\": "+(i+1)+", \"color\": \""+Names[i]+"\", \"xinputSlot\": "+slots[i]+"}"+(i==3?"":",")+"\r\n");
+                retro.Append("input_player"+(i+1)+"_joypad_index = \""+slots[i]+"\"\r\n");
+                mame.Append("  <mapdevice device=\"XInput Player "+(slots[i]+1)+"\" controller=\"JOYCODE_"+(i+1)+"\" />\r\n");
+            }
+            json.Append("  ]\r\n}\r\n");mame.Append("</input></system></mameconfig>\r\n");
+            WriteText(Path.Combine(root,"retrocade-player-order.cfg"),retro.ToString(),null);
+            WriteText(Path.Combine(root,"mcplaytime-mame-ctrlr.cfg"),mame.ToString(),null);
+            WriteText(Path.Combine(root,"controller-order.json"),json.ToString(),null);
+        }
+        internal static bool Valid(int[] slots){
+            if(slots==null||slots.Length!=4)return false;int mask=0;
+            foreach(int slot in slots){if(slot<0||slot>3||(mask&(1<<slot))!=0)return false;mask|=1<<slot;}
+            return mask==15;
+        }
+        static void WriteText(string path,string text,string backup){
+            string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                File.WriteAllText(tmp,text,new UTF8Encoding(false));
+                if(File.Exists(path))File.Replace(tmp,path,backup);else File.Move(tmp,path);
+            }finally{if(File.Exists(tmp))File.Delete(tmp);}
+        }
+        internal static string ApplyRetroArch(string retroBat,int[] slots){
+            if(!Valid(slots))return "Retrocade: controller order not verified.";
+            if(String.IsNullOrEmpty(retroBat)||!String.Equals(Path.GetExtension(retroBat),".exe",StringComparison.OrdinalIgnoreCase))
+                return "Retrocade: select RetroBat.exe in Settings to apply player order.";
+            string path=Path.Combine(Path.GetDirectoryName(retroBat),"emulators","retroarch","retroarch.cfg");
+            if(!File.Exists(path))return "Retrocade: RetroArch config not found; order saved separately.";
+            foreach(var p in Process.GetProcessesByName("retroarch")){using(p){if(!p.HasExited)return "Retrocade: close RetroArch before applying player order.";}}
+            string original=File.ReadAllText(path);
+            string changed;
+            if(!TryUpdateRetroArch(original,slots,out changed))
+                return "Retrocade: XInput driver/config not confirmed; order saved, no emulator settings changed.";
+            if(changed!=original){
+                // Unique backup plus atomic replacement. No remaps, buttons, hotkeys, guns or mouse settings touched.
+                string backup=path+".mcplaytime-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".bak";
+                WriteText(path,changed,backup);
+            }
+            return "Retrocade: RetroArch XInput player order saved (auto-configure must be off).";
+        }
+        internal static bool TryUpdateRetroArch(string original,int[] slots,out string changed){
+            changed=original;
+            if(!Valid(slots))return false;
+            // Do not change drivers, invent indices for a different backend, or edit included configs.
+            var driver=Regex.Matches(original,@"(?m)^\s*input_joypad_driver[ \t]*=[ \t]*""xinput""[ \t]*\r?$",RegexOptions.IgnoreCase);
+            if(driver.Count!=1||Regex.Matches(original,@"(?m)^[ \t]*input_joypad_driver[ \t]*=").Count!=1||Regex.IsMatch(original,@"(?m)^\s*#include\s+"))return false;
+            int seen=0;
+            for(int i=0;i<4;i++){
+                string pattern=@"(?m)^([ \t]*input_player"+(i+1)+@"_joypad_index[ \t]*=[ \t]*"")([0-3])(""[ \t]*\r?)$";
+                var matches=Regex.Matches(original,pattern);
+                if(matches.Count!=1){changed=original;return false;}
+                int old=int.Parse(matches[0].Groups[2].Value);
+                if((seen&(1<<old))!=0){changed=original;return false;}seen|=1<<old;
+                string replacement=slots[i].ToString();
+                changed=Regex.Replace(changed,pattern,m=>m.Groups[1].Value+replacement+m.Groups[3].Value);
+            }
+            return seen==15;
+        }
+    }
+
     sealed class MenuForm:Form {
         readonly LocalSettings settings;
         readonly UpdateStore updates;
@@ -567,6 +786,79 @@ namespace McPlaytime {
         string status="",shownVersion="";
         readonly bool setup;
         Panel fallback;
+        CoinScreen coinScreen;
+        readonly CoinCalibration coins=new CoinCalibration();
+        readonly Stopwatch coinClock=Stopwatch.StartNew();
+        bool orderVerified=false;
+        int[] playerSlots;
+        const ushort CoinButton=0x0020; // XInput BACK / Select, mapped to the cabinet coin button in XOutput.
+        static void ReadXboxCoins(out int connected,out int pressed){
+            connected=0;pressed=0;
+            try{
+                for(uint i=0;i<4;i++){
+                    Native.XState state;
+                    if(Native.XInputGetState(i,out state)!=0)continue;
+                    connected|=1<<(int)i;
+                    if((state.buttons&CoinButton)!=0)pressed|=1<<(int)i;
+                }
+            }catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
+        }
+        void BeginCalibration(bool startXOutput){
+            if(IsDisposed||coinScreen!=null)return;
+            orderVerified=false;coins.Reset();pad.Reset();Post("pause");
+            view.Hide();if(fallback!=null)fallback.Hide();
+            coinScreen=new CoinScreen(coins,coinClock);
+            Controls.Add(coinScreen);coinScreen.BringToFront();coinScreen.Focus();
+            if(startXOutput)try{EnsureXOutput();}catch(Exception ex){SetStatus("Controller startup: "+ex.Message);}
+        }
+        void FinishCalibration(){
+            try{
+                ControllerOrder.Save(coins.Slots);
+                playerSlots=(int[])coins.Slots.Clone();orderVerified=true;
+            }catch(Exception ex){
+                coins.Reset();MessageBox.Show(this,"Could not save the controller order. Try the four coins again.\r\n"+ex.Message,
+                    "Controller calibration",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;
+            }
+            Controls.Remove(coinScreen);coinScreen.Dispose();coinScreen=null;pad.Reset();
+            if(fallback!=null){fallback.Show();fallback.BringToFront();}
+            else {view.Show();view.BringToFront();if(pageReady&&active)view.Focus();else if(coreReady){watchdog.Stop();watchdog.Start();}}
+            string order="P1 Blue • P2 Red • P3 Green • P4 Yellow — ready.";
+            // Apply only to a verified RetroArch XInput config while the emulator is closed.
+            // Repeat at launch in case RetroBat regenerated the config after calibration.
+            try{order+=" "+ControllerOrder.ApplyRetroArch(settings.RetroBat,playerSlots);}
+            catch(Exception ex){order+=" Retrocade configuration not changed: "+ex.Message;}
+            SetStatus(order);
+            if(active&&pageReady&&WindowState!=FormWindowState.Minimized)Post("resume");
+        }
+        // Add a native-host action to the existing menu without duplicating its embedded artwork or playlist.
+        // The existing navigation arrays are extended so joysticks and keyboard can select it, too.
+        async void AddCalibrationButton(){
+            if(!coreReady||!pageReady)return;
+            try{await view.CoreWebView2.ExecuteScriptAsync(@"
+                (() => {
+                  if(document.getElementById('controllerOrderBtn'))return;
+                  const footer=document.querySelector('.footer');
+                  if(!footer)return;
+                  const b=document.createElement('button');
+                  b.id='controllerOrderBtn';b.className='utility';b.textContent='Controller setup';
+                  b.title='Insert four coins to reassign player colors';
+                  b.style.whiteSpace='nowrap';b.style.padding='0 .7em';
+                  footer.appendChild(b);
+                  if(typeof utilities!=='undefined'&&typeof choices!=='undefined'&&typeof choose==='function'){
+                    utilities.push(b);choices.push(b);
+                    b.addEventListener('focus',()=>choose(choices.indexOf(b)));
+                    b.addEventListener('click',()=>choose(choices.indexOf(b)));
+                  }
+                  b.addEventListener('click',()=>window.chrome.webview.postMessage('calibrate'));
+                })();");}catch{}
+        }
+        protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
+            if(coinScreen!=null){
+                if(keyData==Keys.F2){OpenSettings(false);return true;}
+                if(keyData==Keys.Escape){ToDesktop();return true;}
+            }
+            return base.ProcessCmdKey(ref msg,keyData);
+        }
         internal MenuForm(bool firstRun){
             setup=firstRun;settings=new LocalSettings();updates=new UpdateStore();
             if(!String.IsNullOrEmpty(updates.IncludedMenuError))status=updates.IncludedMenuError;
@@ -575,20 +867,22 @@ namespace McPlaytime {
             ShowInTaskbar=true;Icon=Program.AppIcon;KeyPreview=true;
             view.Dock=DockStyle.Fill;
             Controls.Add(view);
-            poll.Interval=85;poll.Tick+=Poll;poll.Start();
-            watchdog.Interval=10000;watchdog.Tick+=delegate{watchdog.Stop();if(!pageReady)PageFailed("The interface did not finish loading.");};
+            poll.Interval=33;poll.Tick+=Poll;poll.Start();
+            watchdog.Interval=10000;watchdog.Tick+=delegate{watchdog.Stop();if(!pageReady&&coinScreen==null)PageFailed("The interface did not finish loading.");};
             auto.Interval=60*60*1000;auto.Tick+=async delegate{
                 if(settings.AutoUpdate&&!configuring&&!checking&&active&&WindowState!=FormWindowState.Minimized)await CheckUpdate(false);
             };auto.Start();
-            Activated+=delegate{active=true;pad.Reset();Post("resume");};
-            Deactivate+=delegate{active=false;pad.Reset();Post("pause");};
+            Activated+=delegate{active=true;pad.Reset();if(coinScreen==null&&orderVerified)Post("resume");else Post("pause");};
+            Deactivate+=delegate{active=false;pad.Reset();coins.Disarm();Post("pause");};
             Resize+=delegate{if(WindowState==FormWindowState.Minimized)Post("pause");};
             tray=new NotifyIcon{Icon=Program.AppIcon,Text="McPlaytime Arcade",Visible=true};
             var menu=new ContextMenuStrip();
             menu.Items.Add("Open menu",null,delegate{ShowMenu();});
+            menu.Items.Add("Controller setup",null,delegate{ShowMenu();BeginCalibration(true);});
             menu.Items.Add("Settings",null,delegate{ShowMenu();OpenSettings(false);});
             menu.Items.Add("Check for updates",null,async delegate{ShowMenu();await CheckUpdate(true);});
             menu.Items.Add("Exit",null,delegate{Close();});tray.ContextMenuStrip=menu;tray.DoubleClick+=delegate{ShowMenu();};
+            BeginCalibration(false);
             Shown+=async delegate{await Init();};
         }
         protected override void OnHandleCreated(EventArgs e){
@@ -656,16 +950,19 @@ namespace McPlaytime {
             try{cmd=e.TryGetWebMessageAsString();}catch{return;}
             if(cmd=="ready"){
                 pageReady=true;watchdog.Stop();
-                if(fallback!=null){Controls.Remove(fallback);fallback.Dispose();fallback=null;view.Show();}
+                if(fallback!=null){Controls.Remove(fallback);fallback.Dispose();fallback=null;}
+                AddCalibrationButton();
+                if(coinScreen==null){view.Show();view.BringToFront();}
+                else {view.Hide();coinScreen.BringToFront();}
                 SetStatus(String.IsNullOrEmpty(status)?(hotkey?"Ready":"Use the taskbar or tray to return"):status);
-                if(active&&WindowState!=FormWindowState.Minimized){view.Focus();Post("resume");}
+                if(coinScreen==null&&orderVerified&&active&&WindowState!=FormWindowState.Minimized){view.Focus();Post("resume");}
                 else Post("pause");
                 return;
             }
-            if(!pageReady||configuring||!active||WindowState==FormWindowState.Minimized)return;
+            if(!pageReady||configuring||!active||WindowState==FormWindowState.Minimized||coinScreen!=null||!orderVerified)return;
             // Explicit allowlist: interface messages cannot run shells or arbitrary paths.
             if(cmd=="launch:0")Launch(0);else if(cmd=="launch:1")Launch(1);else if(cmd=="launch:2")Launch(2);else if(cmd=="launch:3")Launch(3);
-            else if(cmd=="settings")OpenSettings(false);else if(cmd=="desktop")ToDesktop();
+            else if(cmd=="settings")OpenSettings(false);else if(cmd=="desktop")ToDesktop();else if(cmd=="calibrate")BeginCalibration(true);
         }
         void PageFailed(string reason){
             if(IsDisposed)return;
@@ -683,19 +980,21 @@ namespace McPlaytime {
             var title=new Label{Text="McPlaytime Arcade",Font=new Font("Segoe UI",32,FontStyle.Bold),ForeColor=Color.White,AutoSize=true,Location=new Point(35,32)};
             var sub=new Label{Text=message,ForeColor=Color.LightSteelBlue,Font=new Font("Segoe UI",12),MaximumSize=new Size(720,0),AutoSize=true,Location=new Point(40,105)};
             fallback.Controls.Add(title);fallback.Controls.Add(sub);
-            string[] names={"STEAM","RETROCADE","WALL PLAY","MODERN ARCADE","Settings","Desktop"};
-            for(int i=0;i<6;i++){
+            string[] names={"STEAM","RETROCADE","WALL PLAY","MODERN ARCADE","Settings","Desktop","Controller setup"};
+            for(int i=0;i<names.Length;i++){
                 int n=i;
                 var b=new Button{Text=names[i],Font=new Font("Segoe UI",15,FontStyle.Bold),Size=new Size(225,65),Location=new Point(40+(i%3)*245,230+(i/3)*85)};
-                b.Click+=delegate{if(n<4)Launch(n);else if(n==4)OpenSettings(false);else ToDesktop();};fallback.Controls.Add(b);
+                b.Click+=delegate{if(n<4)Launch(n);else if(n==4)OpenSettings(false);else if(n==5)ToDesktop();else BeginCalibration(true);};fallback.Controls.Add(b);
             }
-            view.Hide();Controls.Add(fallback);fallback.BringToFront();
+            view.Hide();Controls.Add(fallback);if(coinScreen!=null){fallback.Hide();coinScreen.BringToFront();}else fallback.BringToFront();
         }
         void ShowMenu(){
             if(configuring)return;
             WindowState=FormWindowState.Normal;Bounds=settings.TargetScreen().Bounds;Show();BringToFront();
             TopMost=true;Activate();Native.SetForegroundWindow(Handle);TopMost=false;
-            if(coreReady&&pageReady){view.Focus();Post("resume");}
+            if(!orderVerified&&coinScreen==null)BeginCalibration(true);
+            if(coinScreen!=null){coinScreen.BringToFront();Post("pause");}
+            else if(coreReady&&pageReady){view.Focus();Post("resume");}
             pad.Reset();
             if(coreReady&&shownVersion!=updates.Current)NavigateCurrent();
         }
@@ -718,14 +1017,14 @@ namespace McPlaytime {
             return true;
         }
         static int ConnectedXboxControllers(){
-            int count=0;
-            for(uint i=0;i<4;i++){
-                Native.XState state;if(Native.XInputGetState(i,out state)==0)count++;
-            }
+            int connected,pressed,count=0;ReadXboxCoins(out connected,out pressed);
+            for(int i=0;i<4;i++)if((connected&(1<<i))!=0)count++;
             return count;
         }
         async void Launch(int n){
             if(configuring||launching||WindowState==FormWindowState.Minimized)return;
+            if(coinScreen!=null)return;
+            if(!orderVerified||ConnectedXboxControllers()!=4){BeginCalibration(true);return;}
             string p=n==1?settings.RetroBat:n==3?settings.Playnite:settings.LumoPlay;
             if(n!=0&&!File.Exists(p)){
                 MessageBox.Show(this,"Configure "+(n==1?"RetroBat":n==3?"Playnite":"LUMOplay")+" in Settings first.","Application not configured",MessageBoxButtons.OK,MessageBoxIcon.Information);
@@ -742,14 +1041,15 @@ namespace McPlaytime {
                         if(IsDisposed)return;
                         count=ConnectedXboxControllers();
                     }
-                    if(count<4&&MessageBox.Show(this,
-                        count+" of 4 Xbox controllers detected. Open XOutput and enable automatic startup for your four controller mappings. Continue without all four controllers?",
-                        "Arcade controllers not ready",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
-                        SetStatus("Start your controller mappings in XOutput, then try again.");return;
-                    }
+                    if(count<4||!orderVerified){BeginCalibration(true);return;}
                     SetStatus(count+" Xbox controllers detected.");
                 }
                 if(IsDisposed)return;
+                if(!orderVerified||ConnectedXboxControllers()!=4){BeginCalibration(true);return;}
+                if(n==1){
+                    try{SetStatus(ControllerOrder.ApplyRetroArch(settings.RetroBat,playerSlots));}
+                    catch(Exception ex){SetStatus("Retrocade: player order could not be applied — "+ex.Message);}
+                }
                 var psi=new ProcessStartInfo(n==0?"steam://open/bigpicture":p){UseShellExecute=true};
                 if(n!=0)psi.WorkingDirectory=Path.GetDirectoryName(p);
                 ToDesktop();Process.Start(psi);
@@ -790,7 +1090,7 @@ namespace McPlaytime {
                     if(IsDisposed)return;
                     HostUpdates.LaunchInstaller(folder);
                     SetStatus("Installer started. McPlaytime will reopen after the upgrade.");
-                }finally{configuring=false;pad.Reset();Post("resume");}
+                }finally{configuring=false;pad.Reset();coins.Disarm();if(coinScreen==null&&orderVerified)Post("resume");else Post("pause");}
             }catch(Exception ex){
                 SetStatus("Windows update not installed — current app retained.");
                 if(manual&&!IsDisposed)MessageBox.Show(this,"Could not prepare the Windows update.\r\n"+ex.Message,"McPlaytime updates",MessageBoxButtons.OK,MessageBoxIcon.Warning);
@@ -804,7 +1104,7 @@ namespace McPlaytime {
                 using(var dialog=new SettingsDialog(settings,updates.Current,updates.CanRollback,checking)){
                     if(dialog.ShowDialog(this)==DialogResult.OK){action=dialog.Action;Bounds=settings.TargetScreen().Bounds;}
                 }
-            }finally{configuring=false;pad.Reset();Post("resume");}
+            }finally{configuring=false;pad.Reset();coins.Disarm();if(coinScreen==null&&orderVerified)Post("resume");else Post("pause");}
             if(action==0){try{EnsureXOutput();}catch(Exception ex){SetStatus("Controller startup: "+ex.Message);}}
             if(action==1){var task=CheckUpdate(true);}
             if(action==2){
@@ -814,6 +1114,21 @@ namespace McPlaytime {
             if(action!=2&&coreReady&&shownVersion!=updates.Current&&WindowState!=FormWindowState.Minimized)NavigateCurrent();
         }
         void Poll(object sender,EventArgs e){
+            int connected,pressed;ReadXboxCoins(out connected,out pressed);
+            // Any observed disconnect invalidates the session. Do not interrupt a running game;
+            // require the coins again when the launcher is brought back.
+            if(orderVerified&&connected!=15){orderVerified=false;SetStatus("Controller connection changed — recalibration required.");}
+            if(!orderVerified&&coinScreen==null&&active&&!configuring&&!launching&&WindowState!=FormWindowState.Minimized)
+                BeginCalibration(true);
+            if(coinScreen!=null){
+                if(!active||configuring||WindowState==FormWindowState.Minimized){
+                    if(connected!=15)coins.Update(connected,0,coinClock.ElapsedMilliseconds);
+                    coins.Disarm();return;
+                }
+                coins.Update(connected,pressed,coinClock.ElapsedMilliseconds);coinScreen.Invalidate();
+                if(coins.Complete)FinishCalibration();
+                return;
+            }
             if(!settings.Controller||!active||configuring||launching||!pageReady||WindowState==FormWindowState.Minimized){pad.Reset();return;}
             int command=pad.Next();if(command!=0)Post(PadReader.Message(command));
         }
@@ -898,3 +1213,4 @@ namespace McPlaytime {
         }
     }
 }
+
