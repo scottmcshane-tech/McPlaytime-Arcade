@@ -2,6 +2,14 @@ const { chromium } = require("playwright");
 const { pathToFileURL } = require("url");
 const { resolve } = require("path");
 const assert = require("assert");
+const { readFileSync } = require("fs");
+// Playwright waitForFunction internally evals a serialized function, which the
+// app intentionally blocks via CSP. Poll with direct evaluation instead.
+async function waitUntil(page,predicate,timeout=12000){
+ const deadline=Date.now()+timeout;
+ do{if(await page.evaluate(predicate))return;await page.waitForTimeout(100)}while(Date.now()<deadline);
+ throw Error("Timed out waiting for browser condition");
+}
 (async () => {
  const browser = await chromium.launch({executablePath: process.env.CHROMIUM || undefined,args:["--no-sandbox"]});
  const page = await browser.newPage({viewport:{width:1440,height:850}});
@@ -88,29 +96,43 @@ const assert = require("assert");
  if(await hosted.locator("#backgroundMusic").count()){
    const music=hosted.locator("#backgroundMusic"),toggle=hosted.getByRole("button",{name:"Background music"});
    await hosted.evaluate(()=>window.__receive({data:"resume"}));
-   await hosted.waitForFunction(()=>!document.getElementById("backgroundMusic").paused || document.getElementById("musicBtn").textContent.includes("Play music"));
+   await waitUntil(hosted,()=>!document.getElementById("backgroundMusic").paused || document.getElementById("musicBtn").textContent.includes("Play music"));
    if(await music.evaluate(a=>a.paused))await toggle.click();
-   await hosted.waitForFunction(()=>{const a=document.getElementById("backgroundMusic");return !a.paused&&a.readyState>=1});
+   await waitUntil(hosted,()=>{const a=document.getElementById("backgroundMusic");return !a.paused&&a.readyState>=1});
    assert(Math.abs((await music.evaluate(a=>a.duration))-132.4)<1);
    const first=await music.evaluate(a=>a.src);
    assert.equal(await music.evaluate(a=>a.volume),.35);
    await music.evaluate(a=>a.dispatchEvent(new Event("ended")));
-   await hosted.waitForFunction(()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-54.4)<1});
+   await waitUntil(hosted,()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-54.4)<1});
    const second=await music.evaluate(a=>a.src);assert.notEqual(second,first);
    await music.evaluate(a=>a.dispatchEvent(new Event("ended")));
-   await hosted.waitForFunction(()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-65.96)<1});
+   await waitUntil(hosted,()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-65.96)<1});
    const third=await music.evaluate(a=>a.src);assert.notEqual(third,first);assert.notEqual(third,second);
    await music.evaluate(a=>a.dispatchEvent(new Event("ended")));
-   await hosted.waitForFunction(()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-132.4)<1});
+   await waitUntil(hosted,()=>{const a=document.getElementById("backgroundMusic");return a.readyState>=1&&Math.abs(a.duration-132.4)<1});
    assert.equal(await music.evaluate(a=>a.src),first);
    await hosted.evaluate(()=>window.__receive({data:"pause"}));
    assert(await music.evaluate(a=>a.paused));
    await hosted.evaluate(()=>window.__receive({data:"resume"}));
-   await hosted.waitForFunction(()=>!document.getElementById("backgroundMusic").paused);
+   await waitUntil(hosted,()=>!document.getElementById("backgroundMusic").paused);
    await toggle.click();assert(await music.evaluate(a=>a.paused));assert.equal(await toggle.getAttribute("aria-pressed"),"false");
-   await toggle.click();await hosted.waitForFunction(()=>!document.getElementById("backgroundMusic").paused);
+   await toggle.click();await waitUntil(hosted,()=>!document.getElementById("backgroundMusic").paused);
  }
 
+ const source=readFileSync(resolve(__dirname,"../launcher/Launcher.cs"),"utf8");
+ const inject=source.match(/ExecuteScriptAsync\(@"([\s\S]*?)"\);\}catch/);
+ assert(inject,"Native calibration-button script was not found");
+ // Insert the actual host script; the shipped policy remains intact.
+ await hosted.addScriptTag({content:inject[1]});
+ await hosted.addScriptTag({content:inject[1]});
+ assert.equal(await hosted.locator("#controllerOrderBtn").count(),1);
+ await hosted.getByRole("button",{name:"Settings"}).focus();
+ await hosted.evaluate(()=>window.__receive({data:"right"}));
+ await hosted.evaluate(()=>window.__receive({data:"right"}));
+ assert.equal(await hosted.evaluate(()=>document.activeElement.id),"controllerOrderBtn");
+ await hosted.evaluate(()=>window.__receive({data:"accept"}));
+ assert((await hosted.evaluate(()=>window.__out)).includes("calibrate"));
+ await checkBorder(hosted);
  assert.deepEqual(errs,[]);
  await browser.close();console.log("Browser artwork, simulated launches, keyboard navigation, animation and host messages passed.");
 })().catch(e=>{console.error(e);process.exit(1)});
