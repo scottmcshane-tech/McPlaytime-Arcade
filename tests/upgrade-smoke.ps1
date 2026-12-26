@@ -26,7 +26,44 @@ using System.Drawing;
 using McPlaytime;
 static class CoinCalibrationSmoke {
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+    static int Frame(CoinScreen screen,int w,int h,long now){
+        using(var bitmap=new Bitmap(w,h))
+        using(var g=Graphics.FromImage(bitmap)){
+            screen.DrawFrame(g,new Size(w,h),now);
+            int hash=17,visible=0;
+            for(int y=0;y<h;y+=12)for(int x=0;x<w;x+=12){
+                Color pixel=bitmap.GetPixel(x,y);
+                unchecked{hash=hash*31+pixel.ToArgb();}
+                if(pixel.R+pixel.G+pixel.B>120)visible++;
+            }
+            Check(visible>100,"Rendered coin screen blank");
+            return hash;
+        }
+    }
+    static void TestArtwork(){
+        Check(CoinScreen.HasTokenArt,"Embedded nickel token did not decode");
+        var art=new CoinCalibration();art.Update(15,0,1000);
+        using(var screen=new CoinScreen(art,Stopwatch.StartNew())){
+            int opening=Frame(screen,800,450,1000);
+            art.Update(15,4,1100);
+            int falling=Frame(screen,800,450,1320);
+            int impact=Frame(screen,800,450,1660);
+            art.Update(15,0,1800);
+            int ready=Frame(screen,800,450,1800);
+            Check(opening!=falling&&falling!=impact&&impact!=ready,"Coin animation frames do not change");
+            Frame(screen,1920,1080,1800);
+            Frame(screen,1024,768,1800);
+            art.Update(15,1,1810);art.Update(15,0,2510);
+            art.Update(15,8,2520);art.Update(15,0,3220);
+            art.Update(15,2,3230);
+            Frame(screen,1600,900,3480);
+            art.Update(15,0,4900);Check(art.Complete,"Final coin did not complete");
+            Frame(screen,1600,900,4900);
+        }
+        Console.WriteLine("Decoded embedded token and rendered idle, spin, insertion burst and all-ready frames at three display ratios/sizes.");
+    }
     [STAThread] static void Main(){
+        TestArtwork();
         var c=new CoinCalibration();
         c.Update(7,0,0);c.Update(7,1,10);Check(c.Count==0,"Missing controller accepted");
         c.Update(15,4,20);Check(c.Count==0,"Held-at-connect coin accepted");
