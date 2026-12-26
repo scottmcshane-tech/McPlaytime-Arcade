@@ -17,6 +17,58 @@ try {
     & $csc /nologo /target:exe /platform:x64 "/out:$helper" (Join-Path $repo 'launcher/Upgrade.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Upgrade helper compilation failed.' }
 
+    # Compile the actual launcher plus a deterministic hardware-free test entry point.
+    $coinTestSource = Join-Path $temp 'CoinCalibrationSmoke.cs'
+    @'
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using McPlaytime;
+static class CoinCalibrationSmoke {
+    static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+    [STAThread] static void Main(){
+        var c=new CoinCalibration();
+        c.Update(7,0,0);c.Update(7,1,10);Check(c.Count==0,"Missing controller accepted");
+        c.Update(15,4,20);Check(c.Count==0,"Held-at-connect coin accepted");
+        c.Update(15,0,30);c.Update(15,5,40);Check(c.Count==0,"Simultaneous coins accepted");
+        c.Update(15,0,50);c.Update(15,4,60);Check(c.Count==1&&c.Slots[0]==2,"Blue slot mismatch");
+        c.Update(15,4,900);Check(c.Count==1,"Held coin repeated");
+        c.Update(15,0,910);c.Update(15,4,920);Check(c.Count==1,"Duplicate station accepted");
+        c.Update(15,0,930);c.Update(15,1,940);Check(c.Count==2&&c.Slots[1]==0,"Red slot mismatch");
+        c.Update(15,0,1700);c.Update(15,8,1710);Check(c.Count==3&&c.Slots[2]==3,"Green slot mismatch");
+        c.Update(15,0,2500);c.Update(15,2,2510);Check(c.Count==4&&c.Slots[3]==1,"Yellow slot mismatch");
+        c.Update(15,0,3000);Check(!c.Complete,"Skipped final animation");
+        c.Update(15,2,5000);Check(!c.Complete,"Unlocked while final coin held");
+        c.Update(15,0,5010);Check(c.Complete&&ControllerOrder.Valid(c.Slots),"Did not unlock all four");
+        string cfg="input_joypad_driver = \"xinput\"\r\ninput_player1_joypad_index = \"0\"\r\ninput_player2_joypad_index = \"1\"\r\ninput_player3_joypad_index = \"2\"\r\ninput_player4_joypad_index = \"3\"\r\ninput_player1_b_btn = \"7\"\r\n";
+        string changed;
+        Check(ControllerOrder.TryUpdateRetroArch(cfg,c.Slots,out changed),"XInput config not applied");
+        Check(changed.Contains("input_player1_joypad_index = \"2\"")&&changed.Contains("input_player2_joypad_index = \"0\"")&&changed.Contains("input_player3_joypad_index = \"3\"")&&changed.Contains("input_player4_joypad_index = \"1\""),"Incorrect RetroArch mapping");
+        Check(changed.Contains("input_player1_b_btn = \"7\"\r\n"),"Button mapping changed");
+        Check(!ControllerOrder.TryUpdateRetroArch(cfg.Replace("\"xinput\"","\"dinput\""),c.Slots,out changed),"Other driver modified");
+        Check(!ControllerOrder.TryUpdateRetroArch(cfg.Replace("index = \"3\"","index = \"2\""),c.Slots,out changed),"Duplicate config index accepted");
+        Check(!ControllerOrder.TryUpdateRetroArch(cfg+"input_joypad_driver = \"sdl2\"\r\n",c.Slots,out changed),"Ambiguous driver accepted");
+        Check(!ControllerOrder.TryUpdateRetroArch(cfg,new int[]{0,0,1,2},out changed),"Duplicate slots accepted");
+        c.Update(11,0,5100);Check(c.Count==0&&!c.Complete,"Disconnect failed to invalidate order");
+        c.Update(15,0,5200);c.Update(15,1,5210);c.Disarm();
+        c.Update(15,2,6000);Check(c.Count==1,"Unfocused input was accepted");
+        using(var screen=new CoinScreen(c,Stopwatch.StartNew())){
+            screen.Size=new Size(800,450);
+            using(var bitmap=new Bitmap(800,450)){screen.DrawToBitmap(bitmap,new Rectangle(0,0,800,450));}
+        }
+        Console.WriteLine("Verified coin sequence, equality, duplicate/held/missing/simultaneous inputs, reconnect, XInput-only mapping and native drawing.");
+    }
+}
+'@ | Set-Content -Encoding utf8 $coinTestSource
+    $coinBin = Join-Path $temp 'coin-test'
+    New-Item -ItemType Directory $coinBin | Out-Null
+    Copy-Item (Join-Path $bin 'Microsoft.Web.WebView2.*.dll') $coinBin
+    $coinExe = Join-Path $coinBin 'CoinCalibrationSmoke.exe'
+    & $csc /nologo /target:exe /platform:x64 /main:CoinCalibrationSmoke /codepage:65001 /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll "/reference:$coinBin/Microsoft.Web.WebView2.Core.dll" "/reference:$coinBin/Microsoft.Web.WebView2.WinForms.dll" "/out:$coinExe" (Join-Path $repo 'launcher/Launcher.cs') (Join-Path $repo 'launcher/HostUpdates.cs') $coinTestSource
+    if ($LASTEXITCODE -ne 0) { throw 'Coin calibration test compilation failed.' }
+    & $coinExe
+    if ($LASTEXITCODE -ne 0) { throw 'Coin calibration test failed.' }
+
     $mockSource = Join-Path $temp 'Legacy.cs'
     @'
 using System;
