@@ -13,7 +13,7 @@ Requires Windows 10/11 x64 (designed for AtomMan) and Microsoft Edge WebView2 Ru
 
 The installer is source-based and is not Authenticode-signed. It does not disable Windows security settings. Review the source and install only from this repository. If the installer reports an error, copy the error rather than disabling security protections.
 
-## Upgrade the Windows app (host 1.0.12)
+## Upgrade the Windows app (host 1.0.13)
 
 ![McPlaytime four-player pedestal icon](launcher/McPlaytime-pedestal-preview.png)
 
@@ -41,9 +41,9 @@ The Steam selection tile uses the [Steam brand glyph from Font Awesome Free 7.3.
 - Controller support depends on the USB encoder's Windows mapping; disable controller polling if a device causes unwanted selections.
 - Disable Steam and LUMOplay's own automatic startup if they compete with the launcher. Windows sign-in is required; the installer does not change sign-in settings.
 
-## Four-player coin-in calibration (Windows host 1.0.12)
+## Four-player coin-in calibration (Windows host 1.0.13)
 
-At every McPlaytime startup, the black coin-in screen asks for **Blue → Red → Green → Yellow**, in that order. Each accepted coin drops into the corresponding illuminated slot and displays READY PLAYER 1–4. The coin doors feature recessed brushed steel, beveled dark cabinetry, illuminated color accents, and a custom silver arcade-pilot token with a reeded edge, spinning insertion animation, and brief impact glow. The artwork is embedded in the Windows host and requires no additional downloads. Every station must be a different XInput controller. A held coin, simultaneous presses, and repeated presses from the same station cannot fill additional slots. After the fourth coin is released, the menu opens. Use **Controller setup** in the main menu or system tray to repeat the process; a detected controller disconnect also requires recalibration when returning to the launcher.
+At every McPlaytime startup, the black coin-in screen asks for **Blue → Red → Green → Yellow**, in that order. Each accepted coin drops into the corresponding illuminated slot and displays READY PLAYER 1–4. The coin doors feature recessed brushed steel, beveled dark cabinetry, illuminated color accents, and a custom silver arcade-pilot token with a reeded edge, spinning insertion animation, and brief impact glow. The artwork is embedded in the Windows host and requires no additional downloads. Each valid coin press plays a short metallic arcade coin-drop sound timed to the insertion animation. The effect is embedded in the host and works offline, independent of the background music setting; rejected or held coin presses do not play it. Every station must be a different XInput controller. A held coin, simultaneous presses, and repeated presses from the same station cannot fill additional slots. After the fourth coin is released, the menu opens. Use **Controller setup** in the main menu or system tray to repeat the process; a detected controller disconnect also requires recalibration when returning to the launcher.
 
 In XOutput, the cabinet's physical coin button on each station must be mapped to the virtual Xbox **Back / Select** button (not Start). Keep all four virtual controllers started. Close other physical or virtual Xbox pads so the four XInput slots belong to the four cabinet stations. If the screen cannot detect all four, press F2 for Settings (check the XOutput executable and controller mappings), or Esc for the Windows desktop; neither bypasses the coin gate.
 

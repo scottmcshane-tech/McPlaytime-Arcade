@@ -64,19 +64,30 @@ static class CoinCalibrationSmoke {
     }
     [STAThread] static void Main(){
         TestArtwork();
+        var wave=CoinDropSound.WaveBytes();
+        Check(wave.Length>1000&&System.Text.Encoding.ASCII.GetString(wave,0,4)=="RIFF"&&System.Text.Encoding.ASCII.GetString(wave,8,4)=="WAVE","Coin sound missing or invalid");
+        using(var stream=new System.IO.MemoryStream(wave))
+        using(var player=new System.Media.SoundPlayer(stream)){
+            player.Load();
+            Check(player.IsLoadCompleted,"Coin sound failed to load");
+        }
         var c=new CoinCalibration();
+        int acceptedSounds=0;
+        c.Accepted+=delegate{acceptedSounds++;};
         c.Update(7,0,0);c.Update(7,1,10);Check(c.Count==0,"Missing controller accepted");
         c.Update(15,4,20);Check(c.Count==0,"Held-at-connect coin accepted");
         c.Update(15,0,30);c.Update(15,5,40);Check(c.Count==0,"Simultaneous coins accepted");
         c.Update(15,0,50);c.Update(15,4,60);Check(c.Count==1&&c.Slots[0]==2,"Blue slot mismatch");
         c.Update(15,4,900);Check(c.Count==1,"Held coin repeated");
         c.Update(15,0,910);c.Update(15,4,920);Check(c.Count==1,"Duplicate station accepted");
+        Check(acceptedSounds==1,"Rejected or held coin replayed sound");
         c.Update(15,0,930);c.Update(15,1,940);Check(c.Count==2&&c.Slots[1]==0,"Red slot mismatch");
         c.Update(15,0,1700);c.Update(15,8,1710);Check(c.Count==3&&c.Slots[2]==3,"Green slot mismatch");
         c.Update(15,0,2500);c.Update(15,2,2510);Check(c.Count==4&&c.Slots[3]==1,"Yellow slot mismatch");
         c.Update(15,0,3000);Check(!c.Complete,"Skipped final animation");
         c.Update(15,2,5000);Check(!c.Complete,"Unlocked while final coin held");
         c.Update(15,0,5010);Check(c.Complete&&ControllerOrder.Valid(c.Slots),"Did not unlock all four");
+        Check(acceptedSounds==4,"Expected exactly four accepted-coin sounds");
         string cfg="input_joypad_driver = \"xinput\"\r\ninput_player1_joypad_index = \"0\"\r\ninput_player2_joypad_index = \"1\"\r\ninput_player3_joypad_index = \"2\"\r\ninput_player4_joypad_index = \"3\"\r\ninput_player1_b_btn = \"7\"\r\n";
         string changed;
         Check(ControllerOrder.TryUpdateRetroArch(cfg,c.Slots,out changed),"XInput config not applied");
@@ -89,6 +100,7 @@ static class CoinCalibrationSmoke {
         c.Update(11,0,5100);Check(c.Count==0&&!c.Complete,"Disconnect failed to invalidate order");
         c.Update(15,0,5200);c.Update(15,1,5210);c.Disarm();
         c.Update(15,2,6000);Check(c.Count==1,"Unfocused input was accepted");
+        Check(acceptedSounds==5,"Recalibration coin sound count incorrect");
         using(var screen=new CoinScreen(c,Stopwatch.StartNew())){
             screen.Size=new Size(800,450);
             using(var bitmap=new Bitmap(800,450)){screen.DrawToBitmap(bitmap,new Rectangle(0,0,800,450));}
