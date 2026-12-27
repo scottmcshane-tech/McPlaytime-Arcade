@@ -40,6 +40,41 @@ static class CoinCalibrationSmoke {
             return hash;
         }
     }
+    // Compare the exact same coin geometry at different lighting phases.
+    // The highlights must visibly move without hiding the engraving.
+    static Bitmap ShinyCoin(float angle,float phase){
+        var bitmap=new Bitmap(180,180);
+        using(var g=Graphics.FromImage(bitmap)){
+            g.Clear(Color.Black);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            CoinScreen.Coin(g,90,90,138,angle,-8,Color.DodgerBlue,phase);
+        }
+        return bitmap;
+    }
+    static void TestShine(){
+        using(var first=ShinyCoin(0.25f,-1.1f))
+        using(var second=ShinyCoin(0.25f,2.1f)){
+            int changed=0,bright=0,dark=0;
+            for(int y=40;y<140;y++)for(int x=40;x<140;x++){
+                Color a=first.GetPixel(x,y),b=second.GetPixel(x,y);
+                if(Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)>35)changed++;
+                if(a.R>220&&a.G>220&&a.B>220)bright++;
+                if(a.R<115&&a.G<115&&a.B<115)dark++;
+            }
+            Check(changed>250,"The silver reflection does not travel across the coin");
+            Check(bright>5&&dark>25,"Polished coin lost its tonal contrast");
+        }
+        // Exercise both directions, the reverse face, and the nearly edge-on disc.
+        foreach(float angle in new[]{0f,1.5707963f,-1.5707963f,3.1415926f,7.6f})
+            using(var frame=ShinyCoin(angle,.8f)){
+                int visible=0;
+                for(int y=0;y<180;y++)for(int x=0;x<180;x++){
+                    Color c=frame.GetPixel(x,y);if(c.R+c.G+c.B>120)visible++;
+                }
+                Check(visible>150,"Coin disappeared during its spin");
+            }
+        Console.WriteLine("Verified moving specular reflections, tonal contrast and edge-on coin rendering.");
+    }
     static void TestArtwork(){
         Check(CoinScreen.HasTokenArt,"Embedded nickel token did not decode");
         var art=new CoinCalibration();art.Update(15,0,1000);
@@ -64,6 +99,7 @@ static class CoinCalibrationSmoke {
     }
     [STAThread] static void Main(){
         TestArtwork();
+        TestShine();
         var wave=CoinDropSound.WaveBytes();
         Check(wave.Length>1000&&System.Text.Encoding.ASCII.GetString(wave,0,4)=="RIFF"&&System.Text.Encoding.ASCII.GetString(wave,8,4)=="WAVE","Coin sound missing or invalid");
         using(var stream=new System.IO.MemoryStream(wave))

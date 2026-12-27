@@ -183,7 +183,7 @@ namespace McPlaytime {
     // The public GitHub repository is the trust root; HTTPS and SHA-256 protect
     // transport/integrity, not against a compromised repository owner account.
     sealed class UpdateStore {
-        internal const string HostVersion="1.0.13";
+        internal const string HostVersion="1.0.14";
         internal const string BundledVersion="1.0.0";
         // Approved menu built into the native host so a confirmed Windows update
         // can activate the four-tile interface even if the CDN is unavailable.
@@ -2456,60 +2456,96 @@ namespace McPlaytime {
             Stroke(g,C(24,28,35),1.3f,x-2.1f,y-2.6f,x+2.1f,y+.8f);
             Stroke(g,A(Color.White,90),.8f,x-2,y-.7f,x+1.8f,y+2.1f);
         }
-        // Coin face rendered into a compressed ellipse with a separately rendered,
-        // finely reeded silver edge, specular glint, tilt and shadow.
-        static void Coin(Graphics g,float x,float y,float diameter,float angle,float tilt){
-            float rx=(float)Math.Cos(angle);
+        // Polished silver: a continuous extruded silhouette, reeded sidewall,
+        // and moving environment reflections on the engraved relief.
+        internal static void Coin(Graphics g,float x,float y,float diameter,float angle,float tilt,Color accent,float lightPhase){
+            float rx=(float)Math.Cos(angle),sin=(float)Math.Sin(angle);
             float face=Math.Max(.045f,Math.Abs(rx))*diameter;
-            float edge=diameter*.11f*(float)Math.Abs(Math.Sin(angle))+2;
-            float direction=Math.Sin(angle)>=0?1:-1;
-            var save=g.Save();g.TranslateTransform(x,y);g.RotateTransform(tilt);
+            float edge=diameter*.11f*Math.Abs(sin)+2;
+            float direction=sin>=0?1:-1;
             float left=-face/2,top=-diameter/2;
-            // Edge is the cylindrical body visible behind the rotating coin face.
-            using(var body=new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(left-edge,top,face+edge*2,diameter),C(49,55,67),C(191,200,211),90f)){
-                body.InterpolationColors=new System.Drawing.Drawing2D.ColorBlend{
-                    Colors=new[]{C(229,237,246),C(118,127,140),C(61,67,82),C(174,186,197),C(54,59,72)},
-                    Positions=new[]{0f,.18f,.49f,.75f,1f}};
-                g.FillEllipse(body,left+direction*edge,top,face,diameter);
-                if(edge>3)g.FillRectangle(body,direction>0?left+face/2:left-edge,top+diameter*.045f,edge,diameter*.91f);
-            }
-            // Clipped texture: tiny grooves follow the edge, not the engraved face.
-            if(edge>2.5f){
-                var clip=g.Save();
-                using(var rim=new System.Drawing.Drawing2D.GraphicsPath()){
-                    rim.AddEllipse(left+direction*edge,top,face,diameter);
+            float offset=direction*edge;
+            var front=new RectangleF(left,top,face,diameter);
+            var hull=new RectangleF(left+Math.Min(0,offset),top,face+edge,diameter);
+            float lighting=angle*1.3f+lightPhase;
+            // A broad cool reflection and a much tighter, whiter specular band.
+            float sweep=.5f+.40f*(float)Math.Sin(lighting);
+            float intensity=.76f+.24f*(float)Math.Cos(lighting-.35f);
+            var save=g.Save();g.TranslateTransform(x,y);g.RotateTransform(tilt);
+            using(var rim=new System.Drawing.Drawing2D.GraphicsPath()){
+                // Tangents connect the two round ends into a single silver disc.
+                rim.AddArc(left+Math.Min(0,offset),top,face,diameter,90,180);
+                rim.AddArc(left+Math.Max(0,offset),top,face,diameter,270,180);
+                rim.CloseFigure();
+                using(var body=new System.Drawing.Drawing2D.LinearGradientBrush(hull,C(239,247,255),C(59,67,83),90f)){
+                    body.InterpolationColors=new System.Drawing.Drawing2D.ColorBlend{
+                        Colors=new[]{C(77,87,104),C(236,245,255),C(132,151,174),C(38,47,64),Mix(C(221,235,250),accent,.16f),Color.White,C(100,117,139),C(40,47,59)},
+                        Positions=new[]{0f,.075f,.22f,.43f,.60f,.69f,.83f,1f}};
+                    g.FillPath(body,rim);
+                }
+                if(edge>2.5f){
+                    var clip=g.Save();
                     g.SetClip(rim,System.Drawing.Drawing2D.CombineMode.Intersect);
                     for(int i=0;i<38;i++){
-                        float v=(i+.5f)/38f;float yy=top+diameter*v;
+                        float v=(i+.5f)/38f,yy=top+diameter*v;
                         float half=(float)Math.Sqrt(Math.Max(0,1-(2*v-1)*(2*v-1)))*face/2;
-                        float tip=direction*(half+edge);
-                        Stroke(g,A(Color.Black,95),.75f,tip-direction*edge*1.2f,yy,tip,yy);
-                        Stroke(g,A(Color.White,120),.55f,tip-direction*edge,yy+.85f,tip,yy+.85f);
+                        float tip=direction*half+offset;
+                        float start=tip-offset;
+                        // The chrome band travels across each alternating raised ridge.
+                        float shine=(float)Math.Exp(-Math.Pow((v-sweep)/.115f,2));
+                        Stroke(g,A(C(9,17,28),145),.83f,start,yy,tip,yy);
+                        Stroke(g,A(C(240,249,255),100+(int)(140*shine)),.68f,start,yy+.9f,tip,yy+.9f);
                     }
+                    g.Restore(clip);
                 }
-                g.Restore(clip);
             }
-            // Thin raised face with the original, die-struck arcade pilot.
-            var front=new RectangleF(left,top,face,diameter);
+            // The engraved character and beadwork remain the original nickel art.
             if(TokenFace!=null){
                 g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 g.DrawImage(TokenFace,front);
             }else{
                 using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(front,C(242,248,255),C(88,97,112),45f))g.FillEllipse(b,front);
-                using(var p=new Pen(C(213,220,229),1.4f))g.DrawEllipse(p,left+.6f,top+.6f,Math.Max(.1f,face-1.2f),diameter-1.2f);
                 if(face>diameter*.45f){
                     Oval(g,C(111,121,134),left+face*.19f,top+diameter*.23f,face*.62f,diameter*.54f);
                     Oval(g,C(206,214,225),left+face*.29f,top+diameter*.32f,face*.42f,diameter*.23f);
                 }
             }
-            if(face>diameter*.12f){
-                var clip=g.Save();using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
+            if(face>diameter*.10f){
+                var clip=g.Save();
+                using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
                     path.AddEllipse(front);g.SetClip(path,System.Drawing.Drawing2D.CombineMode.Intersect);
-                    float shade=(1-Math.Abs(rx))*.6f;
-                    using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(front,A(Color.White,25),A(C(10,18,34),(int)(shade*115)),8f))g.FillEllipse(b,front);
-                    float glint=(float)(Math.Sin(angle+.8)*.5+.5);
-                    Glow(g,Color.White,left+face*glint,top+diameter*.2f,Math.Max(3,face*.58f),diameter*.38f,(int)(glint*45));
-                }g.Restore(clip);
+                    // Dark surroundings add silver contrast instead of whitening
+                    // the whole texture. Light bands slide with the rotation.
+                    using(var shade=new System.Drawing.Drawing2D.LinearGradientBrush(front,A(C(12,22,37),13),A(C(12,22,37),60+(int)(34*(1-Math.Abs(rx)))),118f))
+                        g.FillEllipse(shade,front);
+                    const int samples=33;
+                    var colors=new Color[samples];
+                    var stops=new float[samples];
+                    for(int i=0;i<samples;i++){
+                        float u=i/(float)(samples-1);stops[i]=u;
+                        double distance=u-sweep;
+                        double core=Math.Exp(-Math.Pow(distance/.055,2));
+                        double soft=Math.Exp(-Math.Pow(distance/.19,2));
+                        int alpha=(int)((core*120+soft*43)*intensity);
+                        colors[i]=A(Mix(C(244,251,255),accent,(float)(.10*(1-core))),alpha);
+                    }
+                    using(var reflection=new System.Drawing.Drawing2D.LinearGradientBrush(front,colors[0],colors[samples-1],-20f)){
+                        reflection.InterpolationColors=new System.Drawing.Drawing2D.ColorBlend{Colors=colors,Positions=stops};
+                        g.FillEllipse(reflection,front);
+                    }
+                    // A fine raised outer rim catches a bright moving highlight.
+                    float inset=Math.Min(.8f,face*.06f);
+                    var raised=new RectangleF(left+inset,top+inset,face-2*inset,diameter-2*inset);
+                    using(var rimLight=new System.Drawing.Drawing2D.LinearGradientBrush(front,A(C(246,251,255),225),A(C(40,52,69),155),lighting*57.29578f)){
+                        using(var p=new Pen(rimLight,1.15f))g.DrawEllipse(p,raised);
+                    }
+                    float arc=210f+65f*(float)Math.Sin(lighting+.35f);
+                    using(var p=new Pen(A(Color.White,(int)(215*intensity)),1.35f)){
+                        p.StartCap=System.Drawing.Drawing2D.LineCap.Round;p.EndCap=System.Drawing.Drawing2D.LineCap.Round;
+                        g.DrawArc(p,raised,arc,42f);
+                    }
+                }
+                g.Restore(clip);
             }
             g.Restore(save);
         }
@@ -2619,7 +2655,7 @@ namespace McPlaytime {
                     Glow(g,c,cx,sy-64,105,120,27);
                     Glow(g,Color.Black,cx,sy+12,86,19,120);
                     // Floating silver token tilts slowly; not a US coin or denomination.
-                    Coin(g,cx,sy-59+hover,85,(float)(Math.Sin(now/660.0)*.38),-9+(float)Math.Sin(now/400.0)*4);
+                    Coin(g,cx,sy-59+hover,85,(float)(Math.Sin(now/660.0)*.38),-9+(float)Math.Sin(now/400.0)*4,c,(float)(now%12000/1900.0));
                 }
                 if(animated&&t<.81f){
                     float p=t/.81f;
@@ -2633,7 +2669,7 @@ namespace McPlaytime {
                     // occluded by the acceptor, rather than sliding visibly over it.
                     var clip=g.Save();
                     g.SetClip(new RectangleF(x+6,y+104,w-12,Math.Max(1,sy+30-(y+104))),System.Drawing.Drawing2D.CombineMode.Intersect);
-                    Coin(g,cx+(float)Math.Sin(p*Math.PI)*9,coinY,diameter,spin,-9+20*p);
+                    Coin(g,cx+(float)Math.Sin(p*Math.PI)*9,coinY,diameter,spin,-9+20*p,c,(float)(state.DropAt%12000/1900.0));
                     g.Restore(clip);
                 }
                 if(animated&&t>=.64f)Burst(g,cx,sy+29,c,(t-.64f)/.36f);
