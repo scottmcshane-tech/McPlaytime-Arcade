@@ -23,6 +23,7 @@ try {
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Windows.Forms;
 using McPlaytime;
 static class CoinCalibrationSmoke {
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
@@ -97,7 +98,35 @@ static class CoinCalibrationSmoke {
         }
         Console.WriteLine("Decoded embedded token and rendered idle, spin, insertion burst and all-ready frames at three display ratios/sizes.");
     }
+    static void TestSkip(){
+        var access=new CalibrationAccess();
+        Check(!access.MenuAllowed&&!access.CanLaunch(4),"Unverified session unlocked");
+        var state=new CoinCalibration();
+        using(var screen=new CoinScreen(state,Stopwatch.StartNew())){
+            screen.SkipRequested+=access.Skip;
+            var button=(Button)screen.Controls["skipButton"];
+            Check(button!=null&&button.Text=="Skip","Skip button missing");
+            foreach(var size in new[]{new Size(800,450),new Size(1920,1080),new Size(1024,768)}){
+                screen.Size=size;
+                Check(button.Width>0&&button.Height>0&&screen.ClientRectangle.Contains(button.Bounds),"Skip button clipped");
+                Check(button.Top>=size.Height/2,"Skip button is not at the bottom");
+            }
+            button.PerformClick();
+            Check(access.Skipped&&access.MenuAllowed&&!access.Verified&&access.CanLaunch(0),"Skip did not bypass missing controllers");
+            Check(!state.Complete&&state.Count==0,"Skip fabricated coin presses");
+            Check(!access.ObserveConnections(0)&&access.CanLaunch(0),"Disconnect interrupted troubleshooting");
+        }
+        access.Begin();
+        Check(!access.Skipped&&!access.MenuAllowed&&!access.CanLaunch(4),"Explicit calibration did not restore coin gate");
+        access.Verify();
+        Check(access.Verified&&!access.Skipped&&access.CanLaunch(4)&&!access.CanLaunch(3),"Verified flow changed");
+        Check(access.ObserveConnections(7)&&!access.MenuAllowed,"Disconnect did not invalidate verified order");
+        Check(!new CalibrationAccess().MenuAllowed,"Skip persisted across new sessions");
+        Check(CoinScreen.InsertCoinVisible(0)&&!CoinScreen.InsertCoinVisible(1000)&&CoinScreen.InsertCoinVisible(1200),"Insert Coin flash timing failed");
+        Console.WriteLine("Verified manual Skip, session reset, connection gating and flashing prompt.");
+    }
     [STAThread] static void Main(){
+        TestSkip();
         TestArtwork();
         TestShine();
         var wave=CoinDropSound.WaveBytes();
